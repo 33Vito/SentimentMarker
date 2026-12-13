@@ -4,170 +4,145 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SentimentMarker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400..700&family=Literata:opsz,wght@7..72,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750&display=swap" media="print" onload="this.media='all'">
 <style>
-/* Layout concept: grey desk, one white page in the middle, a thin toolbar on top,
-   a heat strip (minimap) along the right edge. Marker colours: orange = negative, teal = positive. */
+/* The overview and rail use the same score colours as the reader. */
 :root{
-  --bg:#e8eaee; --paper:#fbfbfc; --ink:#1c2128; --muted:#5d6672; --line:#d5d9e0;
-  --chip:#eceef2; --chip-on:#1c2128; --chip-on-ink:#fbfbfc;
-  --pos:#14a596; --neg:#f2802b; --a-min:.15; --a-max:.74; --focus:#3d6ee0;
-  --shadow:0 1px 2px rgba(20,24,30,.06),0 10px 32px rgba(20,24,30,.08);
-  --font-read:'Literata','Noto Serif SC','Songti SC','Source Han Serif SC',Georgia,serif;
-  --font-ui:'DM Sans','PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif;
-  --font-num:'DM Mono',ui-monospace,Menlo,Consolas,monospace;
-  --bar-h:120px;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#101318; --paper:#181c22; --ink:#e9ecf0; --muted:#98a2af; --line:#2a313a;
-    --chip:#222831; --chip-on:#e9ecf0; --chip-on-ink:#14181d;
-    --pos:#1fb5a5; --neg:#f08c3f; --a-min:.14; --a-max:.52; --focus:#8fb0ff;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.35);
-    color-scheme:dark;
-  }
+  color-scheme:light;
+  --bg:#f6f7fb; --paper:#fff; --ink:#1e2236; --muted:#676f85; --line:#e2e5ef; --chip:#f2f3f8;
+  --chip-on:#22263c; --chip-on-ink:#fff; --focus:#5d50d6; --soft:#efedff;
+  --pos:#11ad92; --neg:#f47d51; --neu:#c8cedb; --cool:#087c6b; --warm:#bc4823;
+  --shadow:0 8px 32px #1d214217,0 2px 8px #1d214208;
+  --font-ui:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --font-read:Georgia,'Times New Roman',serif; --font-num:ui-monospace,Menlo,Consolas,monospace;
+  --bar-h:68px; --ctl-h:68px; --gap:22px; --rail:clamp(325px,26vw,370px); --width:min(92%,1380px);
+  --radius:16px; --read-size:1.2rem; --a-min:.08; --a-max:.4;
 }
 :root[data-theme="dark"]{
-  --bg:#101318; --paper:#181c22; --ink:#e9ecf0; --muted:#98a2af; --line:#2a313a;
-  --chip:#222831; --chip-on:#e9ecf0; --chip-on-ink:#14181d;
-  --pos:#1fb5a5; --neg:#f08c3f; --a-min:.14; --a-max:.52; --focus:#8fb0ff;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.35);
   color-scheme:dark;
+  --bg:#151721; --paper:#1e212e; --ink:#f4f4fb; --muted:#aeb5ca; --line:#343849; --chip:#2a2e40;
+  --chip-on:#f5f6ff; --chip-on-ink:#171922; --focus:#b1a6ff; --soft:#373258;
+  --pos:#2ac4a8; --neg:#ff9168; --neu:#667086; --cool:#67e2c3; --warm:#ffab84; --a-max:.34;
 }
 *{box-sizing:border-box}
-html,body{margin:0}
 [hidden]{display:none!important}
-body{
-  background:var(--bg); color:var(--ink); font-family:var(--font-ui);
-  padding-block:0 5rem;
-  padding-left:max(16px,env(safe-area-inset-left,0px));
-  padding-right:max(16px,env(safe-area-inset-right,0px));
-  -webkit-text-size-adjust:100%;
-}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--bg)}
-button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.pos{--hue:var(--pos)} .neg{--hue:var(--neg)}
-.chip.pos::before,.chip.neg::before{content:"";width:.5rem;height:.5rem;border-radius:99px;background:var(--hue);flex:none}
-
-/* toolbar */
-.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--bg);display:grid;gap:.6rem;padding-block:.75rem .65rem;max-width:60rem;margin-inline:auto;border-bottom:1px solid transparent}
-.bar.scrolled{border-bottom-color:var(--line)}
-.row{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap;min-width:0}
-.top{justify-content:space-between;flex-wrap:wrap}
-.brand{font:650 1rem/1 var(--font-ui);letter-spacing:-.01em;white-space:nowrap}
-.brand em{font-style:normal;padding:.08em .22em;margin-left:.04em;border-radius:.25em;
-  background-image:linear-gradient(103deg,color-mix(in srgb,var(--neg) 55%,transparent) 0,color-mix(in srgb,var(--neg) 55%,transparent) 48%,color-mix(in srgb,var(--pos) 55%,transparent) 52%,color-mix(in srgb,var(--pos) 55%,transparent) 100%)}
-.actions{display:flex;gap:.4rem}
-.views{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
-.views a{font:500 .75rem/1 var(--font-ui);padding:.42rem .65rem;border-radius:.55rem;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none;white-space:nowrap}
-.views a[aria-current="page"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
-.btn{font:500 .8125rem/1 var(--font-ui);padding:.55rem .85rem;border-radius:.6rem;border:1px solid var(--line);background:var(--paper);color:var(--ink);white-space:nowrap}
-.btn:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
-.btn.solid{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
-.seg{display:inline-flex;padding:3px;background:var(--chip);border-radius:.7rem;gap:2px}
-.seg button{border:0;background:transparent;padding:.42rem .95rem;border-radius:.5rem;font:500 .875rem/1 var(--font-ui);color:var(--muted)}
-.seg button[aria-checked="true"]{background:var(--chip-on);color:var(--chip-on-ink)}
-.legend{display:inline-flex;align-items:center;gap:.45rem;font:500 .75rem var(--font-ui);color:var(--muted)}
-.ramp{width:5.5rem;height:.55rem;border-radius:99px;border:1px solid var(--line);
-  background:linear-gradient(90deg,color-mix(in srgb,var(--neg) 80%,transparent),transparent 50%,color-mix(in srgb,var(--pos) 80%,transparent))}
-.slider{display:flex;align-items:center;gap:.55rem;font:500 .75rem var(--font-ui);color:var(--muted);flex:1 1 11rem;min-width:0}
-.slider input{flex:1;min-width:5rem;accent-color:var(--ink)}
-.slider output{font:400 .75rem var(--font-num);min-width:2.6em;text-align:right;color:var(--ink)}
-.topics{display:flex;align-items:center;gap:.45rem;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.topics::-webkit-scrollbar{display:none}
-.chip{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .75rem;border-radius:999px;border:1px solid var(--line);background:var(--paper);font:500 .8125rem/1 var(--font-ui);white-space:nowrap;flex:none}
-.chip small{font:400 .7rem var(--font-num);color:var(--muted)}
-.chip[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
-.chip[aria-pressed="true"] small{color:inherit;opacity:.7}
-.chip .rm{opacity:.6;margin-right:-.2rem;padding:0 .15rem}
-/* topic chip + its ▾ (strongest passages); the mean rides in the chip (a dot: hue = sign, depth = strength, and the value) once TOPIC_MIN_HITS sentences mention it */
-.tg{display:inline-flex;flex:none}
-.tg>.chip:first-child{border-top-right-radius:0;border-bottom-right-radius:0;padding-right:.6rem}
-.tg>.more{border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;padding:.4rem .5rem;font-size:.7rem;color:var(--muted)}
-.tg>.more[aria-expanded="true"]{background:var(--chip);color:var(--ink)}
-.chip .tmean{display:inline-flex;align-items:center;gap:.25rem;font:400 .7rem var(--font-num);color:var(--muted)}
-.chip .tmean i{width:.5rem;height:.5rem;border-radius:99px;background:color-mix(in srgb,var(--hue,var(--line)) calc((.35 + var(--k,0) * .65) * 100%),transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue,var(--muted)) 40%,transparent)}
-.chip[aria-pressed="true"] .tmean{color:inherit;opacity:.8}
-.kw{flex:0 0 8.5rem;border:1px dashed var(--line);background:transparent;border-radius:999px;padding:.4rem .75rem;font:500 .8125rem/1 var(--font-ui)}
-.kw::placeholder{color:var(--muted)}
-.match{font:400 .75rem var(--font-num);color:var(--muted);flex:none;padding-left:.3rem}
-.lbl{font:500 .75rem var(--font-ui);color:var(--muted);flex:none;margin-right:.1rem}
-.only-m{display:none}
-
-/* page */
-.stage{display:block}
-.sheet{max-width:44rem;margin:.6rem auto 0;background:var(--paper);border-radius:1rem;box-shadow:var(--shadow);padding:clamp(1.4rem,4.5vw,3rem) clamp(1.3rem,5vw,3.4rem) clamp(2rem,5vw,3.6rem)}
-.dochead{margin-bottom:1.6rem;padding-bottom:1.3rem;border-bottom:1px solid var(--line)}
-.src{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 .6rem;font:400 .75rem var(--font-num);color:var(--muted);overflow-wrap:anywhere}
-.badge{white-space:nowrap;font:500 .68rem var(--font-ui);letter-spacing:.04em;padding:.18rem .45rem;border-radius:.3rem;background:var(--chip);color:var(--ink)}
-.dochead h1{margin:0;font:650 clamp(1.6rem,4.6vw,2.15rem)/1.15 var(--font-ui);letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
-.meta{margin:.7rem 0 .9rem;font:400 .8125rem var(--font-ui);color:var(--muted)}
-.dist{display:flex;height:.5rem;border-radius:99px;overflow:hidden;gap:2px;background:transparent}
-.dist i{display:block;min-width:2px}
-.dist .neg{background:color-mix(in srgb,var(--neg) 75%,transparent)}
-.dist .neu{background:var(--line)}
-.dist .pos{background:color-mix(in srgb,var(--pos) 75%,transparent)}
-.dlg{display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin:.5rem 0 0;font:400 .75rem var(--font-num);color:var(--muted)}
-
-.doc{font-family:var(--font-read);font-size:1.0625rem;line-height:1.85;color:var(--ink);overflow-wrap:break-word;hyphens:auto}
-.blk{margin:0 -.8rem 1.1rem;padding:.3rem .8rem;border-radius:.6rem;transition:background-color .2s,opacity .2s,box-shadow .2s;scroll-margin-top:calc(var(--bar-h) + 18px)}
-.blk.hd{margin-top:2.1rem;margin-bottom:.4rem;font:650 1.25rem/1.4 var(--font-ui);letter-spacing:-.01em;text-wrap:balance}
-.blk.hd:first-child{margin-top:0}
-.s,.w{transition:opacity .2s}
-.s{cursor:default}
-.s.dim{opacity:.3}
-.blk.blkdim{opacity:.26}
-.s.sel,.blk.sel{outline:1.5px solid color-mix(in srgb,var(--ink) 55%,transparent);outline-offset:2px;border-radius:.3em}
-.blk.sel{border-radius:.6rem}
-
-/* the marker */
-.lv-word .w.on,.lv-sent .s.on{
-  --hl:color-mix(in srgb,var(--hue) calc((var(--a-min) + var(--k) * (var(--a-max) - var(--a-min))) * 100%),transparent);
-  background-image:linear-gradient(103deg,transparent 0,var(--hl) 1.6%,var(--hl) 97%,transparent 100%);
-  background-repeat:no-repeat;background-size:100% 92%;background-position:0 58%;
-  -webkit-box-decoration-break:clone;box-decoration-break:clone;
-  border-radius:.3em;padding:.05em .18em;margin:0 -.18em;
-}
-.lv-para .blk.on{
-  --hl:color-mix(in srgb,var(--hue) calc((var(--a-min) * .7 + var(--k) * (var(--a-max) - var(--a-min)) * .55) * 100%),transparent);
-  background-color:var(--hl);
-  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--hue) 85%,transparent);
-}
-.lv-sent .s,.lv-para .blk{cursor:pointer}
-.lv-word .w{cursor:pointer}
-@media (hover:hover){
-  .lv-sent .s:hover,.lv-word .w:hover{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);text-underline-offset:.22em}
-  .lv-para .blk:hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
-  .lv-para .blk.on:hover{background-color:var(--hl)}
-}
-
-/* heat strip */
-.mm{position:fixed;z-index:20;right:max(3px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + var(--bar-h) + 6px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:14px;touch-action:none;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
+button,select,textarea,input{font:inherit;color:inherit}
+button,summary,select,.picker,input[type=range]{cursor:pointer}
+button,summary{border:0;background:none;padding:0;transition:background-color .15s,color .15s}
+button:disabled,[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+:focus-visible,.picker:focus-within{outline:2px solid var(--focus);outline-offset:3px}
+::selection{background:#b9aafa88}
+.ico{width:17px;height:17px;flex:none;vertical-align:middle}
+.ico.down,.ico.right{width:14px;height:14px}
+.wrap{width:var(--width);margin:auto}
+#bar{position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line);z-index:30}
+.top,.actions,.brand,.views,.tools,.btn,.iconbtn,.titlebar,.metadata,.ctl,.seg,.slider,.matches,.paneltitle,.auxiliary>button,.auxiliary>summary{display:flex;align-items:center}
+.top{height:68px;gap:clamp(26px,4vw,70px)}
+.brand{gap:10px;font-size:21px;font-weight:750;letter-spacing:-1px}
+.views{align-self:stretch;gap:clamp(20px,2vw,35px)}
+.views a{align-self:stretch;display:grid;align-items:center;color:var(--muted);text-decoration:none;font-weight:550;position:relative}
+.views a[aria-current],.views a:hover{color:var(--focus)}
+.views a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--focus);border-radius:3px}
+.actions,.tools{gap:10px;margin-left:auto;flex:none}
+.btn,.iconbtn{justify-content:center;gap:8px;border-radius:9px;height:38px;font-size:13px;font-weight:600;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--paper);padding:0 14px;box-shadow:0 1px 2px #15224406}
+.iconbtn{width:34px;color:var(--muted);flex:none}
+.iconbtn .ico{width:19px;height:19px}
+.btn:hover,.iconbtn:hover,.popup button:hover{background:var(--chip)}
+.btn.solid{background:#5e50d8;color:white;border-color:#5e50d8}
+.btn.solid:hover{background:#483ac0}
+#btnTheme{margin-left:6px}
+.menu,.picker{position:relative}
+.picker select{position:absolute;inset:0;opacity:0;width:100%}
+.popup{position:absolute;z-index:26;right:0;top:calc(100% + 8px);padding:6px;min-width:155px;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);background:var(--paper)}
+.popup button{border-radius:6px;width:100%;text-align:left;padding:9px 12px;font-weight:500}
+.popup.settings{padding:18px;width:min(330px,88vw);font-size:13px;max-height:60vh;overflow:auto}
+.settings p{color:var(--muted);margin:8px 0 0}
+.settings select,.kw{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:9px;width:100%}
+.settings strong{display:block;margin:16px 0 8px}
+.settings strong:first-child{margin-top:0}
+.titlebar{justify-content:space-between;gap:12px;margin:30px 0 22px}
+#dochead{min-width:0}
+h1{margin:0 0 7px;letter-spacing:-.04em;font-size:clamp(28px,2.55vw,39px);line-height:1.18;overflow-wrap:anywhere;font-weight:680}
+.metadata{flex-wrap:wrap;gap:5px 12px;color:var(--muted);font-size:13px}
+.metadata span+span:before{content:'·';margin-right:12px}
+.metadata .source{display:flex;gap:6px;align-items:center;color:var(--focus);font-weight:550}
+.source .ico{width:15px}
+.card{background:var(--paper);border:1px solid var(--line);box-shadow:0 2px 5px #19295304;border-radius:var(--radius)}
+#overview{display:grid;grid-template-columns:auto minmax(0,1fr) auto;padding:24px 0;margin-bottom:var(--gap)}
+#overview>div{padding:0 clamp(22px,2.1vw,36px)}
+#overview>div+div{border-left:1px solid var(--line)}
+#overview h2{font-size:14px;letter-spacing:-.015em;margin:0;font-weight:640;display:flex;align-items:center;gap:8px}
+#overview h2>.ico{color:var(--focus);width:18px;height:18px}
+.mean{position:relative;min-width:202px}
+.mean .iconbtn{width:20px;height:20px}
+.mean .ico{width:15px;height:15px}
+.value{font-size:46px;font-weight:580;letter-spacing:-.06em;line-height:1.32;font-variant-numeric:tabular-nums;margin:4px 0}
+.tone,.tmean{background:color-mix(in srgb,var(--hue,var(--neu)) 14%,var(--paper));color:var(--tone,var(--muted));font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:3px 8px}
+.pos{--hue:var(--pos);--tone:var(--cool)}
+.neg{--hue:var(--neg);--tone:var(--warm)}
+.tone .ico{width:14px;height:14px}
+.tone.pos .ico{transform:rotate(-90deg)}
+.flow{min-width:0}
+.flow h2 span{margin-left:auto;font-size:12px;color:var(--muted);letter-spacing:0;font-weight:450}
+.plot{display:block;position:relative;height:94px;margin:7px 0 0 25px;cursor:crosshair}
+.plot svg{display:block;width:100%;height:100%;overflow:visible}
+.plot rect{transition:opacity .12s}
+.plot rect.dim{opacity:.16}
+.plot rect.active{fill:var(--focus);opacity:1}
+.plot small{position:absolute;right:calc(100% + 9px);color:var(--muted);font:11px var(--font-num);transform:translateY(-50%)}
+.breakdown{display:flex;align-items:center;gap:22px;margin-top:13px}
+.ring{width:90px;aspect-ratio:1;position:relative;border-radius:50%;display:grid;place-items:center}
+.ring>div{position:absolute;inset:10px;background:var(--paper);border-radius:50%;display:grid;align-content:center;text-align:center;color:var(--muted);font-size:10px}
+.ring b{font-size:21px;line-height:1.1;color:var(--ink);letter-spacing:-.04em}
+.stats{display:grid;gap:9px}
+.stats>div{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hue,var(--neu));display:inline-block}
+.stats b{margin-left:auto;padding-left:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) var(--rail);gap:var(--gap);align-items:start;padding-bottom:42vh}
+.ctl{position:sticky;top:var(--bar-h);z-index:12;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--paper);border-radius:var(--radius) var(--radius) 0 0}
+.seg{gap:3px;background:var(--chip);border-radius:9px;padding:4px}
+.seg button{flex:1;color:var(--muted);font-size:13px;padding:6px 14px;border-radius:6px;text-align:center;font-weight:550;line-height:1.45}
+.seg button[aria-checked="true"],.seg button[aria-pressed="true"]{color:var(--focus);background:var(--paper);box-shadow:0 1px 4px #15224422;font-weight:650}
+.seg button:hover{color:var(--focus)}
+#segPol{position:relative}
+#segPol summary{box-shadow:none;height:36px;font-weight:550;padding:0 11px}
+#segPol .popup{left:0;right:auto}
+#segPol button[aria-checked=true]{color:var(--focus);background:var(--soft)}
+.slider{margin-left:auto;gap:10px;font-size:13px;font-weight:500;white-space:nowrap;color:var(--muted)}
+.slider input{appearance:none;width:clamp(70px,7vw,120px);height:5px;border-radius:4px;background:linear-gradient(to right,var(--focus) var(--fill),var(--line) var(--fill));margin:0}
+.slider input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--focus);box-shadow:0 0 0 2px var(--paper),0 1px 5px #23264755}
+.slider output{min-width:3ch;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#btnTopics,#hideTopics,.matches:has(#matchCount:empty){display:none}
+.matches{position:sticky;top:calc(var(--bar-h) + var(--ctl-h));gap:10px;z-index:10;background:var(--soft);color:var(--focus);padding:7px 20px;font-size:13px}
+.matches button{font-weight:600;padding:4px 8px;border-radius:6px}
+.matches button:hover{background:var(--paper)}
+#clear{margin-left:auto}
+.doc{max-width:880px;padding:32px clamp(30px,4.5vw,76px) 70px;margin:auto;font:var(--read-size)/1.82 var(--font-read);overflow-wrap:anywhere}
+.blk{margin:0 0 1.35em;scroll-margin-top:calc(var(--bar-h) + var(--ctl-h) + 65px);transition:opacity .15s;border-radius:4px}
+.hd{font:650 1.14em/1.4 var(--font-ui);letter-spacing:-.025em;margin:1.6em 0 .65em}
+.hd.major{font:600 1.65em/1.23 var(--font-read);letter-spacing:-.035em;margin-bottom:.7em}
+.major+.hd,.blk:first-child{margin-top:0}
+.s{cursor:pointer}
+.s.dim,.blk.blkdim{opacity:.22}
+.s.sel,.blk.sel{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.lv-word .w.on,.lv-sent .s.on,.lv-para .blk.on{background:color-mix(in srgb,var(--hue) calc((var(--a-min) + var(--k) * (var(--a-max) - var(--a-min))) * 100%),transparent);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.lv-word .w.on,.lv-sent .s.on{padding:.09em .04em;margin:0 -.04em}
+.lv-para .blk.on{box-shadow:-4px 0 var(--hue)}
+@media(hover:hover){.lv-sent .s:hover,.lv-word .w:hover{text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:4px}}
+/* Heat strip and secondary panels */
+.mm{position:fixed;z-index:20;right:max(5px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + var(--bar-h) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:10px;touch-action:none;cursor:pointer}
 .mm canvas{display:block;width:100%;height:100%}
 .vp{position:absolute;left:-1px;right:-1px;border:1.5px solid color-mix(in srgb,var(--ink) 65%,transparent);border-radius:3px;background:color-mix(in srgb,var(--ink) 7%,transparent);pointer-events:none}
 
-/* inspector */
-.insp{position:fixed;z-index:35;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));margin-inline:auto;max-width:42rem;
-  bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--paper);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);
-  padding:.85rem 1rem 1rem;max-height:min(46vh,24rem);overflow:auto;font-family:var(--font-ui)}
-/* spectrum panel: bottom sheet when narrow, left rail when wide (inspector takes the right) */
-.spec{position:fixed;z-index:34;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));margin-inline:auto;max-width:42rem;
-  bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--paper);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);
-  padding:.85rem 1rem 1rem;max-height:min(62vh,30rem);overflow:auto;font-family:var(--font-ui)}
 .spec .sub{margin:0 0 .6rem;font:400 .78rem/1.55 var(--font-ui);color:var(--muted)}
 .spec .sumline{margin:.5rem 0 .2rem;font:400 .8rem/1.6 var(--font-ui);color:var(--ink)}
 .spec .sumline b{font:600 .8rem var(--font-num)}
 .spec h3{margin:1rem 0 .4rem;font:600 .78rem var(--font-ui);color:var(--muted);letter-spacing:.02em}
 .spec svg{display:block;width:100%;height:auto;overflow:visible}
-/* outline: bottom sheet like the spectrum when narrow, right rail when wide.
-   It shares the rail with the inspector; when both are open the inspector docks under the outline (syncPanels). right stays >= 24px so the 14px heat strip keeps its margin. */
-.toc{position:fixed;z-index:34;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));margin-inline:auto;max-width:42rem;
-  bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--paper);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);
-  padding:.85rem 1rem 1rem;max-height:min(62vh,30rem);overflow:auto;font-family:var(--font-ui)}
 .toc h3{margin:.1rem 0 .3rem;font:600 .78rem var(--font-ui);color:var(--muted);letter-spacing:.02em}
 .toc ol{list-style:none;margin:.25rem 0 0;padding:0;display:grid;gap:1px}
 .toc li.lv2{padding-left:.9rem}
@@ -215,20 +190,12 @@ button{cursor:pointer}
 .anch{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .anch>div{display:flex;flex-wrap:wrap;gap:.3rem;align-content:flex-start}
 .anch .an{display:inline-flex;align-items:center;gap:.35rem;font:500 .78rem var(--font-ui)}
-.exp{white-space:nowrap;margin-left:auto;display:inline-flex;gap:.6rem}
+
 .lnk{border:0;background:transparent;padding:0;font:500 .72rem var(--font-ui);color:var(--muted);text-decoration:underline;text-underline-offset:.2em}
 .lnk:hover{color:var(--ink)}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
-.btn[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+
 .btn[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
-/* wide: two side rails beside the centred 44rem page. Rail width = the space left beside the page minus
-   gutters, capped at 20rem (at 1360px: 680 - 352 - 48 = 280px, leaving >=16px to the page even with a scrollbar) */
-@media (min-width:1360px){
-  .spec{left:max(20px,env(safe-area-inset-left,0px));right:auto;margin:0;top:calc(env(safe-area-inset-top,0px) + var(--bar-h) + 16px);bottom:auto;width:min(20rem,calc(50vw - 22rem - 48px));max-height:calc(100vh - var(--bar-h) - 48px)}
-  .insp{left:auto;right:max(24px,env(safe-area-inset-right,0px));margin:0;top:calc(env(safe-area-inset-top,0px) + var(--bar-h) + 16px);bottom:auto;width:min(20rem,calc(50vw - 22rem - 48px));max-height:calc(100vh - var(--bar-h) - 48px)}
-  .toc{left:auto;right:max(24px,env(safe-area-inset-right,0px));margin:0;top:calc(env(safe-area-inset-top,0px) + var(--bar-h) + 16px);bottom:auto;width:min(20rem,calc(50vw - 22rem - 48px));max-height:min(50vh,calc(100vh - var(--bar-h) - 48px))}
-  body.spec-on .insp .mini{display:none}
-}
 .insp .mini{margin:.7rem 0 0;padding-top:.6rem;border-top:1px solid var(--line)}
 .insp .mini svg{display:block;width:100%;height:auto;overflow:visible}
 .insp .mini .ctx{margin:0 0 .3rem}
@@ -260,31 +227,298 @@ button{cursor:pointer}
 .toast{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 4.2rem);background:var(--chip-on);color:var(--chip-on-ink);border-radius:.7rem;padding:.6rem .9rem;font:500 .85rem/1.4 var(--font-ui);box-shadow:var(--shadow);max-width:min(30rem,calc(100% - 32px))}
 .drop{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(3px);font:600 1.2rem var(--font-ui)}
 .drop span{padding:2.2rem 2.6rem;border:2px dashed var(--ink);border-radius:1.2rem}
-.paste{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(3px)}
+#paste{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(3px)}
 .pcard{width:min(40rem,100%);background:var(--paper);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);padding:1rem;display:grid;gap:.8rem}
 .pcard h2{margin:0;font:650 1rem var(--font-ui)}
 .pcard textarea{width:100%;min-height:12rem;max-height:50vh;resize:vertical;border:1px solid var(--line);border-radius:.7rem;background:var(--bg);padding:.8rem;font:400 .95rem/1.6 var(--font-read)}
-.pcard .acts{display:flex;justify-content:flex-end;gap:.5rem}
-
-@media (max-width:760px){
-  .sheet{margin-right:22px}
-  .topics{display:none}
-  .topics.open{display:flex}
-  .only-m{display:inline-flex}
-  .blk{margin-inline:-.55rem;padding-inline:.55rem}
-  .legend .ramp{width:4rem}
-  .actions{gap:.3rem}
-  .actions .btn{padding:.5rem .6rem}
+.rail{grid-auto-rows:max-content;display:grid;gap:14px;position:sticky;top:calc(var(--bar-h) + 14px);max-height:calc(100dvh - var(--bar-h) - 22px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.rail>*{min-width:0}
+.paneltitle,.auxiliary>button,.auxiliary>summary{padding:17px 20px;gap:10px;font-weight:650;font-size:16px;letter-spacing:-.02em;width:100%;line-height:24px}
+.paneltitle .ico,.auxiliary .ico{color:var(--focus);width:19px;height:19px}
+.paneltitle .iconbtn{height:27px;width:27px;background:var(--soft);margin-left:auto;border-radius:7px}
+.paneltitle .iconbtn:hover{box-shadow:0 0 0 1px var(--focus)}
+.auxiliary .down{margin-left:auto;color:var(--muted);width:16px}
+[aria-pressed=true] .down,details[open]>summary .down{transform:rotate(180deg)}
+#kwInput{width:calc(100% - 36px);margin:0 18px 12px;font-size:13px}
+.columnHeads,.tg{display:grid;grid-template-columns:minmax(0,1fr) 30% 54px 24px;align-items:center}
+.columnHeads{padding:0 15px 9px 20px;color:var(--muted);font-size:12px;font-weight:500;border-bottom:1px solid var(--line)}
+.columnHeads span:nth-child(2){text-align:center}
+.columnHeads span:last-child{text-align:right;padding-right:4px}
+#chips{padding:0 10px 7px}
+.tg{padding:0 5px 0 10px;border-radius:7px;position:relative}
+.tg+.tg:before{content:"";position:absolute;inset:0 10px auto;border-top:1px solid var(--chip)}
+.tg:hover{background:var(--chip)}
+.tg:has([aria-pressed=true]){background:var(--soft);color:var(--focus)}
+.tg [data-i]{grid-column:1/4;display:grid;grid-template-columns:subgrid;align-items:center;min-height:46px;text-align:left;font-weight:550;font-size:14px}
+.tg .keyword{overflow-wrap:anywhere;line-height:1.45}
+.keyword small{color:var(--muted);font-weight:450;font-size:12px;margin-left:3px}
+.keyword .rm{padding:2px 4px;color:var(--focus)}
+.tmean{justify-self:end;font-variant-numeric:tabular-nums;padding:2px 6px}
+.spark{width:100%;height:23px;padding:0 6px}
+.more{height:36px;display:grid;place-items:center;color:var(--muted)}
+.more:hover{color:var(--focus)}
+#extremes,.spec,.toc,.insp{padding:0 16px 16px;overflow-wrap:anywhere}
+#extremes button{display:flex;align-items:baseline;width:100%;gap:10px;padding:10px 0;font-size:13px;text-align:left;border-top:1px solid var(--line)}
+#extremes button:hover{color:var(--focus)}
+#extremes b{font-variant-numeric:tabular-nums;color:var(--tone)}
+.toc h3{display:none}
+.toc ol{margin:0}
+.toc .te.on{background:var(--soft);color:var(--focus)}
+.toc .te{padding:8px}
+.tpop{z-index:49}
+.tpop .ih,.insp .ih,.spec .ih,.toc .ih{position:sticky;top:0;z-index:1;background:var(--paper);padding:10px 0}
+.tpop .ih{top:-14px}
+.insp .ih{gap:7px;flex-wrap:wrap}
+.insp .is{font-size:16px;color:var(--tone,var(--ink))}
+.insp .ik{font-size:14px;font-weight:650;color:var(--ink)}
+.insp .lnk{margin-left:auto;text-decoration:none;color:var(--focus)}
+.insp .x{margin-left:0}
+.insp .itx{font-size:16px}
+.insp .cl{border-block:1px solid var(--line);padding-block:8px;margin-bottom:12px}
+.insp .cl li:hover{background:var(--chip)}
+.insp .cl .sc{color:var(--tone,var(--ink));background:color-mix(in srgb,var(--hue) 14%,var(--paper))}
+.insp .mini{max-width:310px}
+.rail:has(.insp:not([hidden])) .insp .ih{gap:7px}
+.rail:has(.insp:not([hidden])) .insp .drv{order:5}
+.rail:has(.insp:not([hidden])) .insp .ih .x{height:25px;width:25px}
+#btnToc[aria-pressed=true],#btnSpec[aria-pressed=true]{color:var(--focus)}
+#btnToc:hover,#btnSpec:hover,#passages summary:hover{color:var(--focus)}
+#topics:not(:has(.tg)) .columnHeads{display:none}
+#topics:not(:has(.tg)) .kw{margin-bottom:20px}
+.x{flex:none}
+.toast{z-index:80;width:max-content;overflow-wrap:anywhere}
+.vp{border-color:var(--muted)}
+#btnTop{position:fixed;bottom:18px;right:20px;z-index:25;box-shadow:var(--shadow);padding:0;width:38px;border-radius:50%}
+@media (min-width:1360px){
+  .rail:has(.insp:not([hidden])){position:fixed;right:calc((100% - var(--width)) / 2);width:var(--rail);top:var(--dock-top);z-index:20;max-height:none;gap:12px;overflow:visible}
+  .rail:has(.insp:not([hidden])) .topics,.rail:has(.insp:not([hidden])) .auxiliary:not(:has(.toc:not([hidden]))){display:none}
+  .rail:has(.insp:not([hidden])) .auxiliary>button{display:none}
+  .rail:has(.insp:not([hidden])) .toc{overflow:auto;padding-top:0}
+  .rail:has(.insp:not([hidden])) .toc h3{display:block;margin:0;padding:10px}
+  .insp{position:fixed;top:var(--dock-top);width:var(--rail);right:calc((100% - var(--width)) / 2);overflow:auto;max-height:calc(100dvh - var(--dock-top) - 12px);box-shadow:var(--shadow)}
+  .spec .ih,.toc .ih{display:none}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+@media(min-width:761px) and (max-width:1359px){
+  .rail{z-index:15}
+  .insp{order:-1}
+  .rail .toc .ih,.rail .spec .ih{display:none}
+  .rail .toc,.rail .spec{max-height:55dvh;overflow:auto}
+}
+@media(max-width:760px){
+  .insp,.spec,.toc{position:fixed;z-index:40;bottom:12px;left:12px;right:12px;margin:auto;max-width:660px;max-height:46dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+  .toc,.spec{max-height:61dvh}
+  .rail{z-index:22}
+}
+@media(min-width:761px){
+  .focused .workspace{grid-template-columns:minmax(0,960px);justify-content:center}
+  .focused .rail{display:contents}
+  .focused .rail .auxiliary,.focused .rail .topics{display:none}
+  .focused .rail .insp{position:fixed;bottom:12px;top:auto!important;left:12px;right:12px;width:auto;max-width:630px;max-height:40dvh!important;overflow:auto;z-index:30;margin:auto;box-shadow:var(--shadow)}
+  .focused #focus{background:var(--soft);color:var(--focus)}
+}
+@media(max-width:1150px){
+  :root{--width:93%;--rail:292px;--gap:16px;--read-size:1.13rem}
+  .ctl{padding:13px 16px;gap:10px}
+  .seg button{padding:6px 10px}
+  .slider{font-size:0;gap:7px}
+  .slider output{font-size:12px}
+  .titlebar{margin:23px 0 18px}
+  .metadata{font-size:12px;gap:5px 8px}
+  .metadata span+span:before{margin-right:8px}
+  .doc{padding:28px 32px 50px}
+  #overview>div{padding:0 19px}
+  .mean{min-width:169px}
+  .breakdown{gap:13px}
+  .stats b{padding-left:4px}
+  .tg [data-i]{font-size:13px}
+  .columnHeads,.tg{grid-template-columns:minmax(0,1fr) 27% 47px 19px}
+  .columnHeads{padding-left:16px}
+  .tg{padding-left:6px}
+}
+@media(max-width:995px){
+  :root{--width:94%;--rail:268px}
+  .top{gap:24px;height:60px}
+  .brand{font-size:18px;gap:8px}
+  .brand svg{width:29px}
+  .views{gap:16px;font-size:13px}
+  .actions,.tools{gap:7px}
+  .btn{padding:0 10px;height:35px;font-size:12px;gap:6px}
+  #btnTheme{margin:0}
+  .metadata span.words,.flow h2 span{display:none}
+  .value{font-size:40px}
+  #overview{padding:18px 0}
+  #overview>div{padding:0 16px}
+  .mean{min-width:0}
+  .plot{height:85px;margin-left:20px}
+  .ring{width:76px}
+  .ring>div{inset:8px}
+  .stats{gap:7px}
+  .stats>div{font-size:12px;gap:6px}
+  .seg button{padding:6px 8px;font-size:12px}
+  .ctl{padding:12px;gap:8px}
+  .slider input{width:60px}
+  #segPol summary{font-size:12px;padding:0 7px;gap:4px}
+  .tg [data-i]{min-height:42px}
+  .tmean{font-size:11px;padding:2px 4px}
+  .keyword small{font-size:11px}
+  .paneltitle,.auxiliary>button,.auxiliary>summary{font-size:15px;padding:13px 16px}
+  .doc{padding:24px 26px}
+}
+@media(max-width:870px){
+  #focus{display:none}
+  .actions .btn .ico,.tools .picker>.ico:first-child{display:none}
+  #segPol summary{font-size:0}
+  .slider input{width:52px}
+  .tools .btn{padding:0 8px}
+  .metadata .words,.stats .dot{display:none}
+}
+@media(max-width:760px){
+  :root{--width:94%;--gap:12px;--read-size:1.09rem;--radius:13px}
+  .workspace{display:block}
+  .top{flex-wrap:wrap;gap:0;height:auto;padding-top:10px}
+  .views{width:100%;justify-content:space-around;order:3;height:42px;margin-top:3px}
+  .titlebar{align-items:flex-start;flex-direction:column;gap:12px;margin-top:18px;margin-bottom:13px}
+  .tools{margin-left:0;width:100%}
+  .tools .menu:last-child{margin-left:auto}
+  .tools .picker>.ico:first-child,.stats .dot{display:inline-block}
+  #exports .popup{right:auto;left:0}
+  h1{font-size:26px}
+  .metadata{font-size:12px}
+  #overview{grid-template-columns:auto 1fr;padding:15px 0}
+  #overview>div{padding:0 14px}
+  #overview .flow{grid-area:2 / 1 / 3 / 3;border:0;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+  #overview h2{font-size:13px;gap:5px}
+  #overview .mean{display:grid;align-content:center}
+  .tone{justify-self:start}
+  .value{font-size:34px;margin:0}
+  .ring{width:64px}
+  .ring>div{font-size:8px;inset:7px}
+  .ring b{font-size:17px}
+  .breakdown{margin-top:9px;gap:10px;justify-content:space-between}
+  .stats{gap:4px;flex:1}
+  .plot{height:73px}
+  .flow h2 span{display:inline;font-size:11px}
+  #btnTopics{display:flex;order:2;padding:0 8px}
+  .ctl{flex-wrap:wrap;justify-content:space-between;padding:10px 12px;gap:8px}
+  .slider{font-size:12px;margin-left:auto;order:3}
+  #segPol summary{font-size:12px;height:32px}
+  #segPol .popup{right:auto;left:0}
+  #seg{order:0}
+  #segPol{order:1}
+  .rail{display:none;position:fixed;inset:auto 0 0 auto;padding:12px 12px 32px;max-height:78dvh;background:var(--bg);width:min(100%,420px);box-shadow:var(--shadow);z-index:36;border-radius:16px 16px 0 0}
+  .rail:has(.topics.open){display:grid}
+  .rail:has(.topics.open) .insp{display:none}
+  .rail:has(.topics.open) .spec,.rail:has(.topics.open) .toc{position:static;border:0;box-shadow:none;max-height:none}
+  .rail:has(.topics.open) .ih{display:none}
+  .rail:has(.topics.open) .auxiliary{overflow:visible}
+  .matches{font-size:12px;gap:2px;padding:7px 12px}
+  .rail:not(:has(.topics.open)):has(.insp:not([hidden]),.spec:not([hidden]),.toc:not([hidden])){display:contents}
+  .rail:not(:has(.topics.open)) :is(.topics,.auxiliary>button,#passages){display:none}
+  .rail:not(:has(.topics.open)) .auxiliary{display:none}
+  #hideTopics{display:block;margin-left:8px}
+  .tg [data-i]{font-size:14px}
+  .doc{padding:20px}
+  .mm{right:0;width:7px}
+  .hd.major{font-size:1.43em}
+}
+@media(max-width:590px){
+  .actions{gap:5px}
+  .actions .btn{padding:0 8px}
+  .brand{font-size:16px;gap:5px}
+  .brand svg{width:25px}
+  .actions .iconbtn{width:25px}
+  .ctl{display:grid;grid-template-columns:auto 1fr auto}
+  #seg{grid-column:1/3}
+  #btnTopics{grid-area:1/3}
+  .slider{grid-column:2/4}
+  .slider input{width:min(20vw,108px)}
+  .seg button{padding:5px}
+  .stats>div{font-size:11px}
+  #overview>div{padding:0 11px}
+  .metadata .source{width:100%}
+  .metadata .source+span:before{display:none}
+}
+@media(max-width:390px){
+  .brand{font-size:15px}
+  .brand svg{width:22px}
+  .actions .btn{padding:0 6px;font-size:11px}
+  .ring{width:60px}
+  .ring b{font-size:14px}
+  .breakdown{gap:7px}
+  .stats>div{gap:4px}
+  .stats b{padding-left:0}
+  #overview h2{font-size:12px}
+  .seg button{font-size:11px}
+}
+@media(max-width:365px){
+  .ring{display:none}
+  .top .brand{font-size:14px}
+  .brand svg{width:20px}
+  .actions{gap:3px}
+  .actions .btn{padding:0 4px}
+  .tools .btn{gap:4px}
+  .tools .ico{width:14px}
+  #btnTopics{font-size:11px}
+  .metadata{font-size:11px}
+  .slider{gap:4px;font-size:11px}
+  #segPol summary{font-size:11px}
+}
+:root[data-size=small]{--read-size:1rem}
+:root[data-size=large]{--read-size:1.38rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pcard .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.pcard{max-height:92dvh;overflow:auto;min-width:0;padding:22px;box-shadow:var(--shadow)}
+.pcard textarea{min-height:min(30vh,220px);background:var(--bg)}
+#pasteProfile,#keepScores{margin-right:auto;font-size:13px;color:var(--muted)}
+#pasteDict{padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+@media(max-width:540px){#pasteProfile,#keepScores{width:100%}#pasteDict{max-width:100%}}
+.sheet{scroll-margin-top:var(--bar-h)}
+#about{color:var(--ink);max-width:min(460px,92vw);padding:22px}
+#about::backdrop{background:#12142655;backdrop-filter:blur(3px)}
+#about .x{float:right}
+#scoreInfo{overflow-wrap:anywhere}
+#scoreInfo p{color:var(--muted)}
+#scoreInfo strong{font-size:18px}
+@media (max-width:760px){.metadata .source{order:3}}
+</style>
 </head>
 <body>
-<header class="bar" id="bar">
-  <div class="row top">
-    <div class="brand">Sentiment<em>Marker</em></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M13 2v7h7M8 13h8M8 17h6"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 12h8M8 16h5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V5a2 2 0 0 1 2-2h5l3 4h6a2 2 0 0 1 2 2v1M3 19l3-8h16l-3 9H4l-1-1z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 8h16M3 16h16M10 3 6 21M18 3l-4 18"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h11m4 0h3M8 4v4h4V4zM14 10v4h4v-4zM12 16v4h4v-4z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+  <symbol id="i-system" viewBox="0 0 24 24"><path d="M2 4h20v13H2zM8 21h8m-4-4v4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 19v-5m4.5 5V8M12 19V3m4.5 16V8M21 19v-5"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M4 6h6v7l-4 5H3l3-5H4zM15 6h6v7l-4 5h-3l3-5h-2z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 5l14 14m0-10v10H9"/></symbol>
+</svg>
+<dialog id="about" class="card" aria-label="About these scores"><button class="x" aria-label="Close">×</button><div id="scoreInfo"></div></dialog>
+<header id="bar">
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#6255df"/>
+        <path d="M7 21v-6m5.5 11V10M18 30V6m5.5 17V13M29 20v-4" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>SentimentMarker
+    </div>
     <nav class="views" aria-label="Views">
       <a href="index.html" aria-current="page">Analyzer</a>
       <a href="SentimentDiff.html">Timeline</a>
@@ -292,52 +526,87 @@ button{cursor:pointer}
       <a href="SentimentStoryAstra.html">Astra</a>
     </nav>
     <div class="actions">
-      <button class="btn solid" id="btnOpen" type="button">Open File</button>
-      <button class="btn" id="btnPaste" type="button">Paste Text</button>
-      <select class="btn" id="selDemo" title="Choose a demo article" aria-label="Demo articles"><option value="">Demo articles…</option></select>
-      <select class="btn" id="selDict" title="Dictionary for text this page scores itself (pasted or opened text). Files with their own scores are shown as they are." aria-label="Scoring dictionary"></select>
+      <button class="btn" id="btnPaste"><svg class="ico paste" aria-hidden="true"><use href="#i-paste"/></svg> Paste text</button>
+      <button class="btn solid" id="btnOpen"><svg class="ico open" aria-hidden="true"><use href="#i-open"/></svg> Open file</button>
+      <button id="btnTheme" class="iconbtn"></button>
     </div>
-  </div>
-  <div class="row ctl">
-    <div class="seg" role="radiogroup" aria-label="Analysis granularity" id="seg">
-      <button type="button" role="radio" aria-checked="false" data-level="word" title="Word (press 1)">Word</button>
-      <button type="button" role="radio" aria-checked="true" data-level="sent" title="Sentence (press 2)">Sentence</button>
-      <button type="button" role="radio" aria-checked="false" data-level="para" title="Paragraph (press 3)">Paragraph</button>
-    </div>
-    <button class="btn" id="btnSpec" type="button" aria-pressed="false" aria-controls="spec">Sentiment spectrum</button>
-    <button class="btn" id="btnToc" type="button" aria-pressed="false" aria-controls="toc">Outline</button>
-    <span class="legend" aria-hidden="true"><span>Negative</span><i class="ramp"></i><span>Positive</span></span>
-    <label class="slider" for="th">Weak-signal filter<input id="th" type="range" min="0" max="0.9" step="0.01" value="0.15"><output id="thOut" for="th">15%</output></label>
-    <button class="btn only-m" id="btnTopics" type="button" aria-expanded="false">Topics</button>
-  </div>
-  <div class="row topics" id="topics">
-    <span class="lbl">Topics</span>
-    <span id="chips" style="display:contents"></span>
-    <input class="kw" id="kwInput" type="text" placeholder="Add a topic word" aria-label="Add a topic word" autocomplete="off">
-    <span class="match" id="matchCount" aria-live="polite"></span>
   </div>
 </header>
-
-<main class="stage">
-  <div class="sheet">
-    <div class="dochead" id="dochead"></div>
-    <article class="doc lv-sent" id="doc" aria-label="Document text"></article>
+<main class="wrap">
+  <div class="titlebar">
+    <div id="dochead"></div>
+    <div class="tools">
+      <label class="btn picker"><svg class="ico book" aria-hidden="true"><use href="#i-book"/></svg> Samples <svg class="ico down" aria-hidden="true"><use href="#i-down"/></svg><select id="selDemo" title="Choose a sample document" aria-label="Sample documents"><option value="">Choose a sample…</option></select></label>
+      <details class="menu" id="exports">
+        <summary class="btn"><svg class="ico export" aria-hidden="true"><use href="#i-export"/></svg> Export <svg class="ico down" aria-hidden="true"><use href="#i-down"/></svg></summary>
+        <div class="popup"><button data-exp="json">Export JSON</button><button data-exp="csv">Export CSV</button></div>
+      </details>
+      <details class="menu">
+        <summary class="btn" aria-label="Reader settings" title="Reader settings"><svg class="ico settings" aria-hidden="true"><use href="#i-settings"/></svg></summary>
+        <div class="popup settings">
+          <strong>Scoring dictionary</strong>
+          <select id="selDict" aria-label="Scoring dictionary"></select>
+          <p>Applies to pasted text, PDF, Markdown and TXT. Samples and scored files keep their original scores.</p>
+          <strong>Reading size</strong>
+          <div class="seg" id="sizes"><button data-size="small">Small</button><button data-size="normal">Medium</button><button data-size="large">Large</button></div>
+          <strong>Keyboard shortcuts</strong>
+          <p>1 / 2 / 3 &nbsp; Word, sentence, paragraph<br>J / K &nbsp; Next or previous highlight<br>Esc &nbsp; Close the current panel</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  <section id="overview" class="card" aria-label="Document sentiment"></section>
+  <div class="workspace">
+    <section class="sheet card">
+      <div class="ctl" id="controls">
+        <div class="seg" role="radiogroup" aria-label="Analysis granularity" id="seg">
+          <button role="radio" aria-checked="false" data-level="word" title="Word (press 1)">Word</button>
+          <button role="radio" aria-checked="true" data-level="sent" title="Sentence (press 2)">Sentence</button>
+          <button role="radio" aria-checked="false" data-level="para" title="Paragraph (press 3)">Paragraph</button>
+        </div>
+        <label class="slider" for="th" title="Hide highlights weaker than this percentage of the colour scale">Threshold<input id="th" type="range" min="0" max="0.9" step="0.01" value="0.15"><output id="thOut" for="th">15%</output></label>
+        <button class="iconbtn" id="focus" aria-pressed="false" aria-label="Focus mode" title="Focus mode"><svg class="ico focus" aria-hidden="true"><use href="#i-focus"/></svg></button>
+        <button class="btn" id="btnTopics" aria-expanded="false">Topics</button>
+      </div>
+      <div class="matches"><span id="matchCount" aria-live="polite"></span><button id="clear">Clear</button></div>
+      <article class="doc lv-sent" id="doc" aria-label="Document text"></article>
+    </section>
+    <div class="rail">
+      <aside class="card topics" id="topics">
+        <div class="paneltitle"><svg class="ico hash" aria-hidden="true"><use href="#i-hash"/></svg> Topics <button class="iconbtn" id="add" title="Add a topic" aria-label="Add a topic" aria-expanded="false"><svg class="ico plus" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="x" id="hideTopics" aria-label="Close topics">×</button></div>
+        <input hidden class="kw" id="kwInput" type="text" placeholder="Type a topic and press Enter" aria-label="Add a topic word" autocomplete="off">
+        <div class="columnHeads"><span>Topic</span><span title="Each bar counts matching sentences in part of the document. Colour shows the sign of their mean.">Mentions</span><span>Mean</span></div>
+        <div id="chips"></div>
+      </aside>
+      <section class="card auxiliary">
+        <button id="btnToc" aria-pressed="false" aria-controls="toc"><svg class="ico list" aria-hidden="true"><use href="#i-list"/></svg> Outline <svg class="ico down" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <aside class="toc" id="toc" hidden aria-label="Document outline"></aside>
+      </section>
+      <aside class="insp card" id="insp" hidden aria-label="Score inspector"></aside>
+      <section class="card auxiliary">
+        <button id="btnSpec" aria-pressed="false" aria-controls="spec"><svg class="ico bars" aria-hidden="true"><use href="#i-bars"/></svg> Word spectrum <svg class="ico down" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <aside class="spec" id="spec" hidden aria-label="Sentiment spectrum"></aside>
+      </section>
+      <details class="card auxiliary" id="passages">
+        <summary><svg class="ico quote" aria-hidden="true"><use href="#i-quote"/></svg> Key passages <svg class="ico down" aria-hidden="true"><use href="#i-down"/></svg></summary><div id="extremes"></div>
+      </details>
+    </div>
   </div>
 </main>
-
-<aside class="mm" id="mm" title="Sentiment heat bar for the whole article — click or drag to jump"><canvas id="mmCanvas"></canvas><div class="vp" id="vp"></div></aside>
-<aside class="spec" id="spec" hidden aria-label="Sentiment spectrum"></aside>
-<aside class="insp" id="insp" hidden></aside>
-<aside class="toc" id="toc" hidden aria-label="Document outline"></aside>
+<aside class="mm" id="mm" title="Drag to move through the document"><canvas id="mmCanvas"></canvas><div class="vp" id="vp"></div></aside>
+<button id="btnTop" class="btn" title="Back to top" aria-label="Back to top" hidden><svg class="ico up" aria-hidden="true"><use href="#i-up"/></svg></button>
 <aside class="tpop" id="tpop" hidden aria-label="Topic summary"></aside>
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="drop" id="drop" hidden><span>Drop to open PDF / Markdown / text / scored JSON·CSV</span></div>
-<div class="paste" id="paste" hidden>
+<div id="paste" role="dialog" aria-modal="true" aria-labelledby="pasteTitle" hidden>
   <div class="pcard">
-    <h2>Paste text, Markdown or scored results</h2>
-    <textarea id="pasteText" placeholder="Paste an article, note or webpage text here; JSON / CSV scored results from an external model work too"></textarea>
-    <div class="acts"><button class="btn" id="pasteCancel" type="button">Cancel</button><button class="btn solid" id="pasteGo" type="button">Analyze</button></div>
+    <h2 id="pasteTitle">Analyze pasted text</h2>
+    <textarea id="pasteText" aria-label="Text, Markdown, JSON or CSV" placeholder="Paste text, Markdown, or scores in JSON or CSV format."></textarea>
+    <div class="acts">
+      <label id="pasteProfile">Score with <select id="pasteDict" aria-label="Dictionary for pasted text"></select></label>
+      <span id="keepScores" hidden>Use supplied scores</span>
+      <button class="btn" id="pasteCancel" type="button">Cancel</button><button class="btn solid" id="pasteGo" type="button">Analyze</button></div>
   </div>
 </div>
 <input type="file" id="file" accept=".pdf,.md,.markdown,.txt,.json,.csv,application/json,text/csv,application/pdf,text/plain,text/markdown" hidden>
@@ -349,7 +618,7 @@ button{cursor:pointer}
 //<app>
 /* ========== APP: rendering + interaction ========== */
 const { buildDoc, extractTopics, makeTopic, matches, parseMarkdown, parseText, itemsToLines, linesToBlocks, docFromScored, docToJSON, docToCSV, csvToScored,
-  buildSpec, rankText, noteText, scaleText, sectionScores, outlineWorthy, topicScores, sectionTopicScores, strength, NEUTRAL_K,
+  buildSpec, rankText, noteText, scaleText, sentValue, sectionScores, outlineWorthy, topicScores, sectionTopicScores, strength, NEUTRAL_K,
   ensureLexicon, hasLexicon, dictionaries } = window.SMCore;
 const SAMPLE_TITLE = 'Launch Week Retrospective';
 const SAMPLE_MD = `## Monday: the launch
@@ -370,6 +639,7 @@ Looking ahead, the plan is simple. We will repair the storage layer, write hones
 Thanks to the whole team for an exhausting, difficult, and ultimately encouraging week. We lost sleep and some confidence, but we gained a better product and a stronger group.`;
 const MAX_PAGES = 200;
 
+const icon = id => `<svg class="ico ${id}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const $ = s => document.querySelector(s);
 const E = { bar: $('#bar'), head: $('#dochead'), doc: $('#doc'), th: $('#th'), thOut: $('#thOut'), chips: $('#chips'), topics: $('#topics'), mm: $('#mm'), mmc: $('#mmCanvas'), vp: $('#vp'), insp: $('#insp'), toc: $('#toc'), tpop: $('#tpop'), tip: $('#tip'), toast: $('#toast'), drop: $('#drop'), paste: $('#paste'), pasteText: $('#pasteText'), file: $('#file'), match: $('#matchCount'), kw: $('#kwInput'), seg: $('#seg'), btnTopics: $('#btnTopics'), spec: $('#spec'), btnSpec: $('#btnSpec'), btnToc: $('#btnToc'), dict: $('#selDict') };
 /* specWanted: the user's own open/close choice for the spectrum panel (null = untouched, follow the screen width) */
@@ -385,16 +655,13 @@ function prefGet(k) { try { return localStorage.getItem(k); } catch (e) { return
 function prefSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) {} }
 const THEME_CYCLE = ['system', 'light', 'dark'];
 const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
-function themeMode() {
-  const a = document.documentElement.getAttribute('data-theme');
-  return a === 'light' || a === 'dark' ? a : 'system';
-}
+let activeTheme = 'light';
 function applyTheme(mode, persist) {
   const m = mode === 'light' || mode === 'dark' ? mode : 'system';
-  if (m === 'system') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', m);
+  activeTheme = m;
+  document.documentElement.setAttribute('data-theme', m === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : m);
   if (E.btnTheme) {
-    E.btnTheme.textContent = THEME_LABEL[m];
+    E.btnTheme.innerHTML = icon(m === 'system' ? 'system' : m === 'dark' ? 'sun' : 'moon');
     E.btnTheme.setAttribute('aria-label', 'Theme: ' + THEME_LABEL[m]);
     E.btnTheme.title = 'Click to switch theme; current: ' + THEME_LABEL[m];
   }
@@ -402,12 +669,10 @@ function applyTheme(mode, persist) {
   drawMinimap();
 }
 function mountThemeButton() {
-  const b = document.createElement('button');
-  b.className = 'btn'; b.id = 'btnTheme'; b.type = 'button';
-  E.bar.querySelector('.actions').appendChild(b);
+  const b = $('#btnTheme');
   E.btnTheme = b;
   b.addEventListener('click', () => {
-    const i = THEME_CYCLE.indexOf(themeMode());
+    const i = THEME_CYCLE.indexOf(activeTheme);
     applyTheme(THEME_CYCLE[(i + 1) % THEME_CYCLE.length], true);
   });
 }
@@ -421,7 +686,7 @@ function restorePrefs() {
   const dict = prefGet(PREF_KEY.dict);
   if (dictionaries().some(d => d.name === dict)) S.dict = dict;   /* only the choice: a lazy dictionary still loads on first use */
   const theme = prefGet(PREF_KEY.theme);
-  applyTheme(theme === 'light' || theme === 'dark' ? theme : 'system', false);
+  applyTheme(theme === 'dark' || theme === 'system' ? theme : 'light', false);
   const lv = prefGet(PREF_KEY.level);
   if (lv === 'word' || lv === 'sent' || lv === 'para') S.level = lv;
   const raw = prefGet(PREF_KEY.th);
@@ -454,35 +719,139 @@ function toast(msg, ms = 3200, busy = false) {
   if (ms) toastTimer = setTimeout(() => { E.toast.hidden = true; }, ms);
 }
 
+/* One value per sentence, with the same paragraph fallback as the topic summary. */
 function renderHead() {
   const D = S.doc, n = D.sents.length;
-  let pos = 0, neg = 0, sum = 0;
-  D.sents.forEach(s => { if (s.k >= NEUTRAL_K) { if (s.score > 0) pos++; else neg++; } sum += s.score; });
-  const neu = n - pos - neg; S.avg = n ? sum / n : 0;
+  const values = D.sents.map(s => sentValue(D, s));
+  const groups = {pos:0, neu:0, neg:0};
+  const group = v => strength(v.level, v.score, D.cap) < NEUTRAL_K ? 'neu' : sg(v.score) || 'neu';
+  values.forEach(v => groups[group(v)]++);
+  S.avg = values.reduce((sum, v) => sum + v.score, 0) / n;
+  const digits = num => num.toLocaleString('en');
   const pct = v => Math.round(v / n * 100) + '%';
   const paras = D.blocks.filter(b => b.type === 'p').length;
-  const extremes = [
-    ...D.sents.filter(s => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3),
-    ...D.sents.filter(s => s.score < 0).sort((a, b) => a.score - b.score).slice(0, 3)
-  ];
-  const pills = extremes.map(s => {
-    const chars = [...s.text], preview = chars.length > 36 ? chars.slice(0, 36).join('') + '…' : s.text;
-    return `<button type="button" class="chip ${sg(s.score)}" data-sent="${s.id}" title="${esc(s.text)}" style="max-width:100%">${fmt(s.score)} · <span style="overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(preview)}</span></button>`;
-  }).join('');
-  E.head.innerHTML = `<p class="src"><span class="fn">${esc(S.name)}</span><span class="badge" title="${esc(BADGE_TIP[S.badge] || '')}">${esc(S.badge)}</span><span class="exp"><button class="lnk" type="button" data-exp="json">Export JSON</button><button class="lnk" type="button" data-exp="csv">Export CSV</button></span></p>
-    <h1>${esc(D.title)}</h1>
-    <p class="meta">${paras} paragraphs · ${n} sentences · ${D.words.length} sentiment words · article mean ${fmt(S.avg)}</p>
-    <div class="dist" role="img" aria-label="negative ${pct(neg)}, neutral ${pct(neu)}, positive ${pct(pos)}"><i class="neg" style="flex:${neg}"></i><i class="neu" style="flex:${neu}"></i><i class="pos" style="flex:${pos}"></i></div>
-    <p class="dlg"><span>Negative ${pct(neg)}</span><span>Neutral ${pct(neu)}</span><span>Positive ${pct(pos)}</span></p>
-    ${pills ? `<div style="display:flex;flex-wrap:wrap;gap:.4rem;margin:.7rem 0" aria-label="Most positive and negative sentences">${pills}</div>` : ''}
-    <p class="scl" title="The colour is deepest once |score| reaches this value">${scaleText(D)}</p>
-    ${D.mixedSent ? '<p class="scl">Note: some sentence scores come from the file and some are derived from word scores (S / √(S² + 15)) — they may not sit on the same scale.</p>' : ''}`;
+  const isRBA = S.demo === 0 || S.demo === 1;
+  const source = S.demo != null ? 'Finance · Pre-scored' : S.src ? dictLabel(D.profile) : 'Imported scores';
+  const title = isRBA ? 'RBA Financial Stability Review' : D.title;
+  E.head.innerHTML = `<h1 title="${esc(S.name)}">${esc(title)}</h1>
+    <div class="metadata">
+      ${isRBA ? `<span>${S.demo === 0 ? 'Assessment' : 'Full review'} · October 2026</span>` : ''}
+      <span>${digits(paras)} paragraphs</span><span>${digits(n)} sentences</span><span class="words">${digits(D.words.length)} scored words</span>
+      <button class="source" data-about title="About these scores">${icon('layers')} ${esc(source)}</button>
+    </div>`;
+  const fallback = values.filter(v => v.level === 'para').length;
+  const tone = group({ score:S.avg, level:topicLv() });
+  const labels = {pos:'Positive', neu:'Neutral', neg:'Negative'};
+  const peak = values.reduce((max, v) => Math.max(max, Math.abs(v.score)), 0);
+  const limit = peak > 1 ? Math.ceil(peak) : 1;
+  const posEnd = groups.pos/n*100, neuEnd = (groups.pos + groups.neu)/n*100;
+  const stats = Object.entries(groups).map(([key,count]) => `<div class="${key}" title="${digits(count)} sentences"><i class="dot"></i>${labels[key]} <b>${pct(count)}</b></div>`).join('');
+  const overview = $('#overview');
+  overview.innerHTML = `<div class="mean">
+      <h2>Mean sentiment <button class="iconbtn" data-about aria-label="How scores are calculated">${icon('info')}</button></h2>
+      <div class="value">${fmt(S.avg)}</div>
+      <span class="tone ${tone}">${tone === 'neu' ? '' : icon('arrow')}${labels[tone]}</span>
+    </div>
+    <div class="flow">
+      <h2>${icon('wave')} Sentiment flow <span>Click a bar to inspect</span></h2>
+      <div class="plot" tabindex="0" role="slider" aria-label="Sentence in document order. Use arrows to preview and Enter to inspect." aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="1">
+        <small style="top:5%">+${limit}</small><small style="top:50%">0</small><small style="top:95%">−${limit}</small>
+        <svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true">
+          ${[5,50,95].map(y => `<line x1="0" x2="${n}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="${y===50 ? 'none':'3 4'}" vector-effect="non-scaling-stroke"/>`).join('')}
+          <g></g>
+        </svg>
+      </div>
+    </div>
+    <div class="distribution"><h2>Distribution</h2>
+      <div class="breakdown"><div class="ring" style="background:conic-gradient(var(--pos) ${posEnd}%,var(--neu) ${posEnd}% ${neuEnd}%,var(--neg) ${neuEnd}%)">
+        <div><b>${digits(n)}</b>sentences</div>
+      </div><div class="stats">${stats}</div></div>
+    </div>`;
+  const plot = overview.querySelector('.plot');
+  const drawBars = () => {
+    const step = plot.clientWidth / n;
+    const width = Math.min(.75, 12 / step);
+    plot.querySelector('g').innerHTML = values.map((v, i) => {
+      const h = Math.max(4, 45 * Math.abs(v.score) / limit), y = v.score > 0 ? 50-h : v.score < 0 ? 50 : 48;
+      return `<rect x="${i+(1-width)/2}" y="${y}" width="${width}" height="${h}" rx="${width/2}" ry="2" fill="var(--${group(v)})"/>`;
+    }).join('');
+    markFlow();
+  };
+  flowResize.disconnect();
+  flowResize.observe(plot);
+  plot.redraw = drawBars;
+  bindFlow(plot, values);
+  $('#scoreInfo').innerHTML = `<strong>${esc(source)}</strong>
+    <p>${esc(S.name)}</p>
+    <p>${S.demo != null ? 'The sample includes scores computed offline with the Finance dictionary.' : esc(BADGE_TIP[S.badge] || '')}</p>
+    <p>The mean includes all ${n} sentences, including headings. Each bar shows one sentence in reading order. ${fallback ? fallback + ' sentences use their paragraph score.' : ''}</p>
+    <p>Scores below ${NEUTRAL_K*100}% of the corresponding colour scale in absolute value count as neutral. The reader threshold only affects highlights.</p>
+    <p>${scaleText(D)}</p>
+    ${D.mixedSent ? '<p class="warnl">Some sentence scores are derived from words and may use a different scale from the supplied scores.</p>' : ''}
+    <p>Topic means describe whole sentences that mention the topic. They can include sentiment about other subjects.</p>`;
+  const top = sign => D.sents.filter(s => values[s.id].score*sign>0).sort((a,b)=>sign*(values[b.id].score-values[a.id].score)).slice(0,3);
+  $('#extremes').innerHTML = [...top(1),...top(-1)].map(s => {
+    const score = values[s.id].score;
+    return `<button class="${sg(score)}" data-sent="${s.id}"><b>${fmt(score)}</b> ${esc(clip(s.text,85))}</button>`;
+  }).join('') || '<p>No positive or negative scores.</p>';
+}
+const flowResize = new ResizeObserver(entries => entries.forEach(({target}) => target.redraw()));
+function markFlow() {
+  const id = S.sel && S.sel.kind === 's' ? S.sel.id : -1;
+  document.querySelectorAll('.plot rect').forEach((bar,i) => {
+    bar.classList.toggle('dim',visS[i] === false);
+    bar.classList.toggle('active',i === id || (S.sel?.kind === 'b' && S.doc.sents[i].block === S.sel.id));
+  });
+}
+function bindFlow(plot, values) {
+  const n = values.length, clamp = x => Math.max(0, Math.min(n-1,x));
+  const index = e => clamp(Math.floor((e.clientX-plot.getBoundingClientRect().left) / plot.clientWidth * n));
+  let current = 0;
+  function preview(i) {
+    const rect = plot.getBoundingClientRect(), score = values[i].score;
+    plot.querySelectorAll('rect.active').forEach(el => el.classList.remove('active'));
+    plot.querySelector('g').children[i].classList.add('active');
+    current = i;
+    plot.setAttribute('aria-valuenow',i+1);
+    plot.setAttribute('aria-valuetext',`Sentence ${i+1}, score ${fmt(score)}`);
+    E.tip.innerHTML = `<span class="${sg(score)}"><i class="dot"></i>Sentence ${i+1} · <b>${fmt(score)}</b></span><span class="m">${esc(clip(S.doc.sents[i].text,115))}</span>`;
+    E.tip.hidden = false;
+    E.tip.style.top = Math.max(5,rect.top - E.tip.offsetHeight - 6)+'px';
+    E.tip.style.left = Math.min(innerWidth-E.tip.offsetWidth-8,Math.max(8,rect.left+(i+.5)*rect.width/n-E.tip.offsetWidth/2))+'px';
+  }
+  function leave(){ E.tip.hidden = true; markFlow(); }
+  function inspect(i){ leave(); jumpSent(i); }
+  plot.onpointermove = e => { if (e.pointerType !== 'touch') preview(index(e)); };
+  plot.onpointerleave = plot.onblur = leave;
+  plot.onclick = e => inspect(index(e));
+  plot.onkeydown = e => {
+    const moves = {ArrowRight:current+1,ArrowUp:current+1,ArrowLeft:current-1,ArrowDown:current-1,Home:0,End:n-1};
+    if (e.key in moves) { e.preventDefault(); preview(clamp(moves[e.key])); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspect(current); }
+    if (e.key === 'Escape') leave();
+  };
+}
+/* A compact, binned view of each topic's matching sentences in reading order. */
+function topicChart(t) {
+  const n = Math.min(26,S.doc.sents.length);
+  const bins = Array.from({length:n},()=>({sum:0,hits:0}));
+  for (const s of S.doc.sents) {
+    if (!matches(s,t)) continue;
+    const b = bins[Math.floor(s.id*n/S.doc.sents.length)];
+    b.sum += sentValue(S.doc,s).score;
+    b.hits++;
+  }
+  const peak = Math.max(1,...bins.map(b=>b.hits));
+  return `<svg class="spark" aria-hidden="true" viewBox="0 0 ${n*3} 22" preserveAspectRatio="none">${bins.map((b,i)=>{
+    const h = b.hits ? 5+16*b.hits/peak : 3;
+    return `<rect x="${3*i}" y="${(22-h)/2}" width="2" height="${h}" rx="1" fill="var(--${sg(b.sum)||'neu'})"/>`;
+  }).join('')}</svg>`;
 }
 function renderDoc() {
   const out = [];
   S.doc.blocks.forEach(b => {
     const tag = b.type === 'h' ? 'h2' : 'p';
-    out.push(`<${tag} class="blk${b.type === 'h' ? ' hd' : ''} ${sg(b.score)}" data-b="${b.id}" style="--k:${b.k.toFixed(3)}">`);
+    out.push(`<${tag} class="blk${b.type === 'h' ? ' hd' + (b.level === 2 ? '' : ' major') : ''} ${sg(b.score)}" data-b="${b.id}" style="--k:${b.k.toFixed(3)}">`);
     for (const s of b.sents) {
       out.push(`<span class="s ${sg(s.score)}" data-s="${s.id}" style="--k:${s.k.toFixed(3)}">`);
       for (const t of s.toks) {
@@ -526,7 +895,7 @@ function applyTopics() {
   updateMatch();
   const nOn = act.length;
   E.btnTopics.textContent = nOn ? `Topics · ${nOn}` : 'Topics';
-  drawMinimap();
+  markFlow(); drawMinimap();
   /* matches went from none to some: show the first one, but only if nothing is selected and it is off screen */
   if (!hadHits && S.hits.length && !S.sel && !inView(els.s[S.hits[0]])) gotoHit(0);
 }
@@ -534,7 +903,7 @@ function applyTopics() {
 function inView(el) {
   if (!el) return false;
   const r = el.getBoundingClientRect();
-  return r.bottom > E.bar.getBoundingClientRect().bottom && r.top < window.innerHeight;
+  return r.bottom > $('#controls').getBoundingClientRect().bottom + $('.matches').offsetHeight && r.top < window.innerHeight;
 }
 function syncSeg() {
   const tips = { word: 'Word (press 1)', sent: 'Sentence (press 2)', para: 'Paragraph (press 3)' };
@@ -552,24 +921,20 @@ function setLevel(l, persist = true) {
   if (persist) prefSet(PREF_KEY.level, l);   /* only user-driven switches persist; jumpWord's auto-switch must not rewrite the remembered level */
 }
 
-const segPol = document.createElement('div');
-segPol.className = 'seg';
+const polarity = { all:'All tones', neg:'Negative', pos:'Positive' };
+const segPol = document.createElement('details');
+segPol.className = 'menu';
 segPol.id = 'segPol';
-segPol.setAttribute('role', 'radiogroup');
-segPol.setAttribute('aria-label', 'Polarity filter');
-segPol.innerHTML = `
-  <button type="button" role="radio" aria-checked="true" data-pol="all" title="Show all">All</button>
-  <button type="button" role="radio" aria-checked="false" data-pol="neg" title="Negative only">Neg</button>
-  <button type="button" role="radio" aria-checked="false" data-pol="pos" title="Positive only">Pos</button>
-`;
+segPol.innerHTML = `<summary class="btn" aria-label="Polarity filter"></summary>
+  <div class="popup" role="radiogroup" aria-label="Polarity filter">${Object.entries(polarity).map(([key,label]) =>
+    `<button role="radio" data-pol="${key}">${label}</button>`).join('')}</div>`;
 E.seg.after(segPol);
-
 function syncSegPol() {
-  segPol.querySelectorAll('button').forEach(b => {
-    const act = b.dataset.pol === S.pol;
-    b.setAttribute('aria-checked', String(act));
-  });
+  const label = polarity[S.pol];
+  segPol.querySelector('summary').innerHTML = `${S.pol === 'all' ? icon('settings') : `<i class="dot ${S.pol}"></i>`} ${label} ${icon('down')}`;
+  segPol.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pol === S.pol)));
 }
+syncSegPol();
 function setPol(p) {
   if (p === S.pol) return;
   S.pol = p;
@@ -578,7 +943,7 @@ function setPol(p) {
 }
 segPol.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b && b.dataset.pol) setPol(b.dataset.pol);
+  if (b && b.dataset.pol) { setPol(b.dataset.pol); segPol.open = false; }
 });
 
 /* topic chips: sentences that mention the topic, then their mean score (topicScores: sentence-level, overlaps count
@@ -587,22 +952,21 @@ const topicLv = () => (S.doc.has.sent ? 'sent' : 'para');   /* the colour scale 
 /* below this many sentences a topic shows its count, not a mean: the same floor as the diff timeline (tools/sm-diff.js MIN_HITS) */
 const TOPIC_MIN_HITS = 5;
 function renderChips() {
-  const anyOn = S.topics.some(t => t.on);
+  E.kw.hidden = !!S.topics.length; $('#add').setAttribute('aria-expanded',String(!E.kw.hidden));
   S.tstats = topicScores(S.doc, S.topics);
   E.chips.innerHTML = S.topics.map((t, i) => {
-    const st = S.tstats[i], k = strength(topicLv(), st.mean, S.doc.cap).toFixed(3), thin = st.count < TOPIC_MIN_HITS;
+    const st = S.tstats[i], thin = st.count < TOPIC_MIN_HITS;
     const tip = st.count ? `${st.count} sentence${st.count === 1 ? '' : 's'} mention “${t.label}” · ${thin ? `mean withheld below ${TOPIC_MIN_HITS}` : 'mean ' + fmt(st.mean)}` : `No sentence mentions “${t.label}”`;
-    return `<span class="tg"><button type="button" class="chip" data-i="${i}" aria-pressed="${t.on}" title="${esc(tip)}">${esc(t.label)} <small>${st.count}</small>`
-      + `${thin ? '' : `<span class="tmean ${sg(st.mean)}" style="--k:${k}" aria-label="mean ${fmt(st.mean)}"><i></i>${fmt(st.mean)}</span>`}${t.custom ? '<span class="rm" data-rm="' + i + '" aria-label="Remove">×</span>' : ''}</button>`
-      + `<button type="button" class="chip more" data-more="${i}" aria-controls="tpop" aria-expanded="${S.tpop === t}" aria-label="Strongest passages about ${esc(t.label)}" title="Strongest passages">▾</button></span>`;
-  }).join('') + (anyOn ? '<button type="button" class="chip" data-clear="1">Clear</button>' : '');
+    return `<span class="tg"><button type="button" class="chip" data-i="${i}" aria-pressed="${t.on}" title="${esc(tip)}"><span class="keyword">${esc(t.label)} <small>${st.count}</small>${t.custom ? '<span class="rm" data-rm="' + i + '" aria-label="Remove">×</span>' : ''}</span>${topicChart(t)}`
+      + `${thin ? '' : `<span class="tmean ${sg(st.mean)}" aria-label="mean ${fmt(st.mean)}">${fmt(st.mean)}</span>`}</button>`
+      + `<button type="button" class="chip more" data-more="${i}" aria-controls="tpop" aria-expanded="${S.tpop === t}" aria-label="Strongest passages about ${esc(t.label)}" title="Strongest passages">${icon('right')}</button></span>`;
+  }).join('');
   if (S.tpop) renderTpop();
 }
 E.chips.addEventListener('click', e => {
   const more = e.target.closest('[data-more]');
   if (more) { const t = S.topics[+more.dataset.more]; if (S.tpop === t) closeTpop(); else { S.tpop = t; renderChips(); } return; }
-  if (e.target.closest('[data-clear]')) { S.topics.forEach(t => t.on = false); }
-  else if (e.target.dataset.rm) { if (S.topics.splice(+e.target.dataset.rm, 1)[0] === S.tpop) closeTpop(); }
+  if (e.target.dataset.rm) { if (S.topics.splice(+e.target.dataset.rm, 1)[0] === S.tpop) closeTpop(); }
   else { const c = e.target.closest('.chip'); if (!c) return; const t = S.topics[+c.dataset.i]; t.on = !t.on; }
   renderChips(); applyTopics(); paintToc();
 });
@@ -610,7 +974,10 @@ E.kw.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const t = makeTopic(E.kw.value, S.doc); if (!t) return;
   if (!t.count) { toast(`No occurrences of "${t.label}" in the article`); return; }
-  S.topics.push(t); E.kw.value = ''; renderChips(); applyTopics(); paintToc();
+  const existing = S.topics.find(x=>x.key===t.key && x.sub===t.sub);
+  if (existing) existing.on = true;
+  else S.topics.unshift(t);
+  E.kw.value = ''; renderChips(); applyTopics(); paintToc();
 });
 /* the neutral rule tally() applies, with this document's numbers: |score| / colour scale below NEUTRAL_K.
    Hits that stand for their paragraph (st.byPara) are read on the paragraph scale; a mix states both */
@@ -636,13 +1003,11 @@ function renderTpop() {
   E.tpop.hidden = false;
   placeTpop();
 }
-/* under the toolbar, left-aligned with its chip and kept on screen */
 function placeTpop() {
   if (E.tpop.hidden || !S.tpop) return;
-  const a = E.chips.querySelector(`[data-more="${S.topics.indexOf(S.tpop)}"]`);
-  const r = (a ? a.parentElement : E.topics).getBoundingClientRect(), w = E.tpop.offsetWidth;
-  E.tpop.style.top = (E.bar.getBoundingClientRect().bottom + 6) + 'px';
-  E.tpop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left)) + 'px';
+  const r = E.topics.getBoundingClientRect();
+  E.tpop.style.top = (E.bar.offsetHeight + 10) + 'px';
+  E.tpop.style.left = Math.max(12,r.left-E.tpop.offsetWidth-10) + 'px';
 }
 function closeTpop(focusBack) {
   const i = S.topics.indexOf(S.tpop);
@@ -652,7 +1017,7 @@ function closeTpop(focusBack) {
 }
 E.tpop.addEventListener('click', e => {
   if (e.target.closest('[data-tpop-close]')) { closeTpop(true); return; }
-  const b = e.target.closest('[data-sent]'); if (b && S.doc) jumpSent(+b.dataset.sent);
+  const b = e.target.closest('[data-sent]'); if (b && S.doc) { closeTpop(); jumpSent(+b.dataset.sent); }
 });
 /* a click elsewhere closes it; chips stay usable while it is open (composedPath: the clicked chip is re-rendered away by then) */
 document.addEventListener('click', e => { if (!E.tpop.hidden && !e.composedPath().some(n => n === E.tpop || n === E.chips)) closeTpop(); });
@@ -693,7 +1058,7 @@ function stepHit(d) {
   if (r.wrapped) toast(d > 0 ? 'Back to the first match' : 'Back to the last match', 1600);
   gotoHit(r.i);
 }
-E.btnTopics.addEventListener('click', () => { const o = E.topics.classList.toggle('open'); E.btnTopics.setAttribute('aria-expanded', String(o)); syncBar(); });
+E.btnTopics.addEventListener('click', () => toggleTopics(!E.topics.classList.contains('open')));
 
 /* heat strip */
 function layout() {
@@ -765,30 +1130,37 @@ E.mm.addEventListener('pointercancel', () => { drag = false; E.tip.hidden = true
 /* inspector */
 function inspSent(s, wid) {
   const b = S.doc.blocks[s.block];
+  const value = sentValue(S.doc,s);
   const rows = s.scored.slice().sort((a, c) => Math.abs(c.score) - Math.abs(a.score)).map(t =>
     `<li class="${sg(t.score)}${t.wid === wid ? ' hit' : ''}" data-wid="${t.wid}" title="Locate in the article" style="cursor:pointer"><span class="wt">${esc(t.text)}</span><span class="sc">${fmt(t.score, 1)}</span><span class="nt">${esc(noteText(t))}</span></li>`).join('');
-  const drv = s.derived && !S.doc.builtin ? '<span class="drv" title="The file gave no score for this sentence; derived from word scores via S / √(S² + 15)">from word scores</span>' : '';
-  return `<div class="ih"><span class="ik">Sentence</span><span class="is">${fmt(s.score)}</span>${drv}<button class="lnk" type="button" data-copy-quote>Copy quote</button><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  const drv = value.level === 'para' ? '<span class="drv">from paragraph</span>' : s.derived && !S.doc.builtin ? '<span class="drv" title="The file gave no score for this sentence; derived from word scores via S / √(S² + 15)">from word scores</span>' : '';
+  return `<div class="ih"><span class="ik">Sentence</span><span class="is ${sg(value.score)}">${fmt(value.score)}</span>${drv}<button class="lnk" type="button" data-copy-quote>Copy quote</button><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <p class="itx">${esc(s.text)}</p>
     ${rows ? `<ul class="cl">${rows}</ul>` : '<p class="none">No sentiment words hit in this sentence.</p>'}
     <p class="ctx">Paragraph <b>${fmt(b.score)}</b> · article mean <b>${fmt(S.avg)}</b></p>${miniSpec(s.scored.map(t => t.score))}`;
 }
 function inspBlock(b) {
-  const rows = b.sents.map(s => `<li class="${sg(s.score)}"><span class="sn">${fmt(s.score)}</span><span class="nt">${esc(s.text.length > 70 ? s.text.slice(0, 70) + '…' : s.text)}</span></li>`).join('');
+  const rows = b.sents.map(s => {
+    const value = sentValue(S.doc,s);
+    return `<li class="${sg(value.score)}"><span class="sn">${value.level === 'para' ? '—' : fmt(value.score)}</span><span class="nt">${esc(clip(s.text,70))}</span></li>`;
+  }).join('');
   const drv = b.derived && !S.doc.builtin ? '<span class="drv">from sentence scores</span>' : '';
   const how = b.derived ? `average of the ${b.sents.length} sentences inside` : `paragraph score from file · ${b.sents.length} sentences`;
-  return `<div class="ih"><span class="ik">${b.type === 'h' ? 'Heading' : 'Paragraph'}</span><span class="is">${fmt(b.score)}</span>${drv}<button class="lnk" type="button" data-copy-quote>Copy quote</button><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  return `<div class="ih"><span class="ik">${b.type === 'h' ? 'Heading' : 'Paragraph'}</span><span class="is ${sg(b.score)}">${fmt(b.score)}</span>${drv}<button class="lnk" type="button" data-copy-quote>Copy quote</button><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <p class="ctx" style="margin:0 0 .6rem">${how}</p><ul class="cl bl">${rows}</ul>${miniSpec(b.sents.flatMap(x => x.scored).map(t => t.score))}`;
 }
 function clearSelClass() { E.doc.querySelectorAll('.sel').forEach(n => n.classList.remove('sel')); }
-function closeInsp() { clearSelClass(); S.sel = null; syncPanels(); updateMatch(); }
+function closeInsp() { clearSelClass(); S.sel = null; markFlow(); syncPanels(); updateMatch(); }
 /* keep = true: re-selecting the current item keeps the inspector open (navigation) instead of toggling it shut (click) */
 function select(kind, id, wid, keep) {
   if (!keep && S.sel && S.sel.kind === kind && S.sel.id === id && S.sel.wid === wid) { closeInsp(); return; }
   clearSelClass(); S.sel = { kind, id, wid };
   (kind === 'b' ? els.b[id] : els.s[id]).classList.add('sel');
   E.insp.innerHTML = kind === 'b' ? inspBlock(S.doc.blocks[id]) : inspSent(S.doc.sents[id], wid);
-  panelFront = 'insp'; syncPanels(); updateMatch();
+  toggleTopics(false);
+  panelFront = 'insp'; syncPanels(); updateMatch(); markFlow();
+  E.insp.scrollTop = 0;
+  $('.rail').scrollTop = 0;
 }
 
 /* ---------- navigation: one jump path shared by j/k patrol, topic prev/next, spectrum and inspector word lists ---------- */
@@ -796,8 +1168,17 @@ const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)
 /* scroll `el` (default: the sentence / block itself) to the middle of the screen and open it in the inspector */
 function jumpTo(kind, id, wid, el) {
   el = el || (kind === 'b' ? els.b[id] : els.s[id]); if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   select(kind, id, wid, true);
+  scrollToSelection(el);
+}
+/* Centre in the unobscured part of the page, above a phone's bottom sheet. */
+function scrollToSelection(el) {
+  const top = E.bar.offsetHeight + $('#controls').offsetHeight + $('.matches').offsetHeight + 12;
+  const bottom = E.insp.getBoundingClientRect().left < $('.sheet').getBoundingClientRect().right
+    ? E.insp.getBoundingClientRect().top - 10 : innerHeight;
+  const r = el.getBoundingClientRect();
+  const room = Math.max(0, bottom - top - r.height);
+  window.scrollBy({top:r.top - top - room / 2, behavior:scrollBehavior()});
 }
 /* a sentence by id (topic matches, header pills, topic passages): paragraph view selects the block and scrolls to the sentence */
 function jumpSent(id) {
@@ -839,7 +1220,7 @@ function patrol(d) {
     if (r.wrapped) toast(d > 0 ? 'Back to the first highlight' : 'Back to the last highlight', 1600);
   } else {
     /* nothing selected: start from what is on screen (below the toolbar) */
-    const barB = E.bar.getBoundingClientRect().bottom, vh = window.innerHeight;
+    const barB = $('#controls').getBoundingClientRect().bottom + $('.matches').offsetHeight, vh = window.innerHeight;
     if (d > 0) { i = ids.findIndex(id => list[id].getBoundingClientRect().bottom > barB); if (i < 0) i = 0; }
     else { i = -1; for (let k = ids.length - 1; k >= 0; k--) if (list[ids[k]].getBoundingClientRect().top < vh) { i = k; break; } if (i < 0) i = ids.length - 1; }
   }
@@ -848,10 +1229,8 @@ function patrol(d) {
   if (S.level === 'word') { let best = null; for (const t of S.doc.sents[id].scored) if (isOn(t) && (!best || t.k > best.k)) best = t; if (best) wid = best.wid; }
   jumpTo(kind, id, wid);
 }
-/* Panels. Wide: spectrum on the left rail, inspector on the right, both visible.
-   Narrow: both are bottom sheets in the same slot, so only one shows at a time (the one used last).
-   Neither closes the other: the selection survives, and the inspector carries a compact spectrum strip
-   with the ▲ marks while the full panel is tucked behind it. */
+/* Wide screens dock the inspector below the outline. Smaller screens
+   share one area for outline, spectrum and inspection. */
 let panelFront = 'insp';
 const specOn = () => !!S.doc && (S.specWanted === null ? wideMQ.matches : S.specWanted);
 /* the outline auto-opens only on long documents, and only on wide screens; the button always works */
@@ -870,20 +1249,30 @@ function syncPanels() {
   const noHeads = !(S.doc && S.doc.blocks.some(b => b.type === 'h'));
   E.btnToc.setAttribute('aria-disabled', String(noHeads));
   E.btnToc.title = noHeads ? 'No headings in this document' : 'Outline of the article';
+  dockInspector();
+  E.btnSpec.setAttribute('aria-pressed', String(showSpec));
+  E.btnToc.setAttribute('aria-pressed', String(showToc));
+  document.body.classList.toggle('spec-on', showSpec);
+  if (showSpec) { if (wasHidden || !E.spec.firstChild) renderSpec(); else updateSpecChart(); }
+  if (showToc) updateTocActive();
+}
+/* Align the dock with the reader until the toolbar sticks. */
+function dockInspector() {
+  const wide = wideMQ.matches;
+  if (wide && !E.insp.hidden) {
+    const y = Math.max(E.bar.offsetHeight + 12, Math.min(innerHeight - 212, $('.workspace').getBoundingClientRect().top));
+    $('.rail').style.setProperty('--dock-top',y+'px');
+  }
   /* wide: the outline stays when a sentence is selected - the inspector docks under the outline's real
      bottom edge; on short windows the outline gives room back so the inspector keeps a usable height */
-  if (wide && !E.toc.hidden && !E.insp.hidden) {
+  if (wide && !E.toc.hidden && !E.insp.hidden && !document.body.classList.contains('focused')) {
     const t = E.toc.getBoundingClientRect().top;
-    E.toc.style.maxHeight = Math.max(140, Math.min(window.innerHeight * 0.5, window.innerHeight - t - 156)) + 'px';
+    E.toc.style.maxHeight = Math.max(48, Math.min((innerHeight - t) * .42, Math.min(window.innerHeight * 0.5, window.innerHeight - t - 156))) + 'px';
     const bottom = E.toc.getBoundingClientRect().bottom;
     E.insp.style.top = (bottom + 12) + 'px';
     E.insp.style.maxHeight = Math.max(132, window.innerHeight - bottom - 24) + 'px';
   } else { E.toc.style.maxHeight = ''; E.insp.style.top = ''; E.insp.style.maxHeight = ''; }
-  E.btnSpec.setAttribute('aria-pressed', String(on));
-  E.btnToc.setAttribute('aria-pressed', String(ton));
-  document.body.classList.toggle('spec-on', showSpec);
-  if (showSpec) { if (wasHidden || !E.spec.firstChild) renderSpec(); else updateSpecChart(); }
-  if (showToc) updateTocActive();
+
 }
 const getSpec = () => { if (S.spec === undefined) S.spec = S.doc ? buildSpec(S.doc) : null; return S.spec; };
 function miniSpec(marks) {
@@ -950,7 +1339,12 @@ E.btnSpec.addEventListener('click', () => {
   if (on && E.spec.hidden) panelFront = 'spec';      /* narrow: tucked behind the inspector -> bring it forward */
   else { S.specWanted = !on; rememberSpec(); if (!on) panelFront = 'spec'; }
   syncPanels();
+  if (!E.spec.hidden) revealPanel(E.btnSpec);
 });
+function revealPanel(button) {
+  const rail = $('.rail');
+  rail.scrollTo({top:button.parentElement.offsetTop, behavior:scrollBehavior()});
+}
 wideMQ.addEventListener('change', () => syncPanels());   /* auto-toggles only while specWanted is null */
 /* ---------- outline: rows come from sectionScores; the bar colour squashes the raw sum back into sentence range ---------- */
 function renderToc() {
@@ -966,7 +1360,7 @@ function paintToc() {
   const rows = S.tocRows;
   if (!rows.length) { E.toc.innerHTML = '<p class="none">This document has no headings.</p>'; return; }
   const act = S.topics.filter(t => t.on), tr = act.length ? sectionTopicScores(S.doc, act) : null, names = act.map(t => t.label).join(' / ');
-  E.toc.innerHTML = `<h3>Outline${tr ? ' · ' + esc(names) : ''}</h3>${tr ? '<p class="tnote">Per section: sentences that mention the selected topic × their mean score</p>' : ''}<ol>${rows.map((r, i) => {
+  E.toc.innerHTML = `<div class="ih"><b>Outline</b><button class="x" aria-label="Close outline" data-toc-close>×</button></div><h3>Outline${tr ? ' · ' + esc(names) : ''}</h3>${tr ? '<p class="tnote">Per section: sentences that mention the selected topic × their mean score</p>' : ''}<ol>${rows.map((r, i) => {
     if (tr) {
       const x = tr[i], w = x.count ? Math.max(4, Math.round(strength(topicLv(), x.mean, S.doc.cap) * 100)) : 0;
       return `<li class="lv${r.level}${x.count ? '' : ' off'}" style="--hue:var(--${x.mean > 0 ? 'pos' : x.mean < 0 ? 'neg' : 'muted'})">` +
@@ -988,7 +1382,7 @@ function paintToc() {
    until real user input (wheel / touch / key) or a document switch */
 function updateTocActive() {
   if (E.toc.hidden || !S.tocRows.length) return;
-  const y = window.scrollY + E.bar.offsetHeight + 24;
+  const y = window.scrollY + E.bar.offsetHeight + $('#controls').offsetHeight + 75;
   let act = -1;
   for (const r of S.tocRows) { const p = pos.b[r.blockId]; if (p && p.top <= y) act = r.blockId; else break; }
   if (S.tocClick != null) {
@@ -1006,11 +1400,15 @@ E.btnToc.addEventListener('click', () => {
   if (on && E.toc.hidden) panelFront = 'toc';               /* narrow sheet tucked behind another panel -> bring it forward */
   else { S.tocWanted = !on; rememberToc(); panelFront = S.tocWanted ? 'toc' : 'spec'; }
   syncPanels();
+  if (!E.toc.hidden) revealPanel(E.btnToc);
 });
 E.toc.addEventListener('click', e => {
+  if (e.target.closest('[data-toc-close]')) { E.btnToc.click(); return; }
   const btn = e.target.closest('[data-goto]'); if (!btn) return;
   const el = els.b[+btn.dataset.goto]; if (!el) return;
   S.tocClick = +btn.dataset.goto;
+  if (innerWidth <= 760) closeInsp();
+  toggleTopics(false);
   el.scrollIntoView({ block: 'start', behavior: scrollBehavior() });   /* no selection here: selecting would open the inspector over the outline */
   updateTocActive();
 });
@@ -1025,9 +1423,10 @@ E.insp.addEventListener('click', async e => {
     const item = kind === 'b' ? S.doc.blocks[id] : S.doc.sents[id];
     const body = kind === 'b' ? item.sents.map(s => s.text + s.gap).join('').trimEnd() : item.text;
     const quoted = body.replace(/\r\n?/g, '\n').split('\n').map(line => `> ${line}`).join('\n');
-    const label = item.score > 0 ? 'positive' : item.score < 0 ? 'negative' : 'neutral';
+    const score = kind === 'b' ? item.score : sentValue(S.doc,item).score;
+    const label = score > 0 ? 'positive' : score < 0 ? 'negative' : 'neutral';
     try {
-      await navigator.clipboard.writeText(`${quoted}\n—— Sentiment: ${fmt(item.score)}(${label})`);
+      await navigator.clipboard.writeText(`${quoted}\n—— Sentiment: ${fmt(score)} (${label})`);
       toast('Quote copied');
     } catch (_) { toast('Copy failed - check clipboard permission'); }
     return;
@@ -1039,6 +1438,10 @@ E.doc.addEventListener('click', e => {
   if (S.level === 'para') { if (bEl) select('b', +bEl.dataset.b); }
   else if (sEl) select('s', +sEl.dataset.s, wEl ? +wEl.dataset.w : undefined);
   else closeInsp();
+  if (S.sel && !E.insp.hidden && (innerWidth <= 760 || document.body.classList.contains('focused'))) {
+    const el = S.sel.kind === 'b' ? bEl : sEl;
+    if (el && el.getBoundingClientRect().bottom > E.insp.getBoundingClientRect().top) scrollToSelection(el);
+  }
 });
 
 /* hover tip (mouse only) */
@@ -1047,7 +1450,7 @@ function showTip(e) {
   const t = e.target; if (!t.closest) return;
   const wEl = t.closest('.w'), sEl = t.closest('.s'), bEl = t.closest('.blk'), rows = [];
   if (S.level === 'para' && bEl) { const b = S.doc.blocks[+bEl.dataset.b]; rows.push(`<span class="${sg(b.score)}"><i class="dot"></i>Paragraph <b>${fmt(b.score)}</b></span>`); }
-  if (S.level === 'sent' && sEl) { const s = S.doc.sents[+sEl.dataset.s]; rows.push(`<span class="${sg(s.score)}"><i class="dot"></i>Sentence <b>${fmt(s.score)}</b></span>`); }
+  if (S.level === 'sent' && sEl) { const s = sentValue(S.doc,S.doc.sents[+sEl.dataset.s]); rows.push(`<span class="${sg(s.score)}"><i class="dot"></i>${s.level === 'para' ? 'Paragraph' : 'Sentence'} <b>${fmt(s.score)}</b></span>`); }
   if (S.level !== 'para' && wEl) { const w = S.doc.words[+wEl.dataset.w]; rows.push(`<span class="${sg(w.score)}"><i class="dot"></i>Word <b>${esc(w.text)} ${fmt(w.score, 1)}</b></span>`); if (w.notes.length) rows.push(`<span class="m">${esc(noteText(w))}</span>`); }
   if (!rows.length) { E.tip.hidden = true; return; }
   E.tip.innerHTML = rows.join(''); E.tip.hidden = false;
@@ -1062,7 +1465,11 @@ E.doc.addEventListener('pointerleave', () => { E.tip.hidden = true; });
 function openDoc(title, blocks, meta) {
   const doc = meta.scored ? docFromScored(meta.scored) : buildDoc(title, blocks, { profile: meta.profile });
   if (!doc.sents.length) throw new Error('No text found to analyse');
-  S.doc = doc; S.sample = !!meta.sample; S.name = meta.name || doc.title; S.badge = meta.badge || (meta.sample ? 'Sample' : doc.profile === 'finance' ? 'Finance' : 'Built-in');
+  E.kw.value = '';
+  $('.rail').scrollTop = 0;
+  $('#selDemo').value = meta.demo == null ? '' : String(meta.demo);
+  toggleTopics(false);
+  S.demo = meta.demo; S.doc = doc; S.sample = !!meta.sample; S.name = meta.name || doc.title; S.badge = meta.badge || (meta.sample ? 'Sample' : doc.profile === 'finance' ? 'Finance' : 'Built-in');
   S.src = meta.scored ? null : { title, blocks, meta };
   closeTpop();
   S.topics = extractTopics(doc, 8); S.sel = null; S.spec = undefined; S.hits = []; S.hitKey = ''; S.hitCur = -1;
@@ -1111,6 +1518,7 @@ function dictFailed(profile, err) {
 function initDictSel() {
   for (const d of dictionaries()) { const o = document.createElement('option'); o.value = d.name; o.textContent = d.label; E.dict.appendChild(o); }
   E.dict.value = S.dict;
+  $('#pasteDict').innerHTML = E.dict.innerHTML;
   E.dict.addEventListener('change', () => {
     S.dict = E.dict.value; prefSet(PREF_KEY.dict, S.dict); E.dict.blur();
     if (S.src) {                     /* re-score the text on screen; it keeps its name and parsed blocks */
@@ -1137,7 +1545,7 @@ function exportDoc(kind) {
     a.href = URL.createObjectURL(new Blob([text], { type: kind === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
     a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(`Started downloading ${name}; if no file shows up, this page may block downloads — open index.html locally to export`, 6000);
+    toast(`${kind.toUpperCase()} download started`, 2600);
     return;
   } catch (e) { /* the download could not even be started (some embedded viewers): fall back to the clipboard */ }
   const small = text.length < 1.5e6;
@@ -1146,6 +1554,7 @@ function exportDoc(kind) {
     () => toast(`Downloads are blocked and the clipboard failed too; open index.html locally to export`, 7000));
 }
 async function readPDF(file) {
+  if (!window.pdfjsLib) await insertScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   if (!window.pdfjsLib) throw new Error('The PDF engine failed to load — check your connection and refresh');
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -1201,7 +1610,7 @@ function loadDemo(i) {
   const current = () => gen === demoOpenGen;
   const open = scored => {
     if (!current()) return '';
-    return openDoc(null, null, { name: d.file, scored, badge: 'External' });
+    return openDoc(null, null, { demo: i, name: d.file, scored, badge: 'External' });
   };
   const fail = err => {
     if (!current()) return false;
@@ -1243,49 +1652,124 @@ function initDemoSel() {
 }
 
 /* wiring */
-const btnTop = document.createElement('button');
-btnTop.className = 'btn';
-btnTop.id = 'btnTop';
-btnTop.type = 'button';
-btnTop.textContent = 'Back to top';
-btnTop.title = 'Back to the top of the page';
-btnTop.addEventListener('click', () => { window.scrollTo({ top: 0, behavior: scrollBehavior() }); });
-$('.actions').appendChild(btnTop);
-
+const btnTop = $('#btnTop');
+btnTop.addEventListener('click', () => window.scrollTo({top:0, behavior:scrollBehavior()}));
+function updateThreshold() {
+  E.th.style.setProperty('--fill', S.th / +E.th.max * 100 + '%');
+  E.thOut.textContent = Math.round(S.th*100) + '%';
+}
+function toggleTopics(open) {
+  E.topics.classList.toggle('open',open);
+  if (open) $('.rail').scrollTop = 0;
+  E.btnTopics.setAttribute('aria-expanded',String(open));
+  if (!open) closeTpop();
+}
+$('#hideTopics').onclick = () => toggleTopics(false);
+$('#clear').onclick = () => {
+  S.topics.forEach(t => t.on=false);
+  renderChips(); applyTopics(); paintToc();
+};
+$('#add').onclick = () => {
+  E.kw.hidden = !E.kw.hidden;
+  $('#add').setAttribute('aria-expanded',String(!E.kw.hidden));
+  if (!E.kw.hidden) E.kw.focus();
+};
+function setSize(size) {
+  document.documentElement.dataset.size = size;
+  $('#sizes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(size===b.dataset.size)));
+}
+setSize(prefGet('sm.size') || 'normal');
+$('#sizes').onclick = e => {
+  const size = e.target.dataset.size;
+  if (size) { setSize(size); prefSet('sm.size',size); }
+};
+$('#focus').onclick = () => {
+  closeInsp();
+  const active = document.body.classList.toggle('focused');
+  syncPanels();
+  $('#focus').setAttribute('aria-pressed',String(active));
+  if (active) $('.sheet').scrollIntoView({block:'start',behavior:scrollBehavior()});
+};
+$('#extremes').onclick = e => {
+  const b = e.target.closest('[data-sent]');
+  if (b) jumpSent(+b.dataset.sent);
+};
+document.addEventListener('click', e => {
+  document.querySelectorAll('.menu[open]').forEach(menu => {
+    if (!menu.contains(e.target) || e.target.closest('[data-exp]')) menu.open = false;
+  });
+  if (e.target.closest('[data-about]')) $('#about').showModal();
+  const b = e.target.closest('[data-exp]');
+  if (b) exportDoc(b.dataset.exp);
+  if (E.topics.classList.contains('open') && !e.composedPath().some(n=>n===$('.rail') || n===E.btnTopics || n===E.tpop)) toggleTopics(false);
+});
+const about = $('#about');
+about.onclick = e => { if (e.target === about || e.target.closest('.x')) about.close(); };
 $('#btnOpen').addEventListener('click', () => E.file.click());
 E.file.addEventListener('change', () => { const f = E.file.files[0]; if (f) loadFile(f); E.file.value = ''; });
-$('#btnPaste').addEventListener('click', () => { E.paste.hidden = false; E.pasteText.focus(); });
-$('#pasteCancel').addEventListener('click', () => { E.paste.hidden = true; });
+function pasteFormat(text) {
+  if (/^\{/.test(text)) return 'json';
+  if (/^level\s*,/i.test(text)) return 'csv';
+  return null;
+}
+function syncPaste() {
+  const scored = !!pasteFormat(E.pasteText.value.trimStart());
+  $('#pasteProfile').hidden = scored;
+  $('#keepScores').hidden = !scored;
+  $('#pasteGo').disabled = !E.pasteText.value.trim();
+}
+function showPaste(open) {
+  E.paste.hidden = !open;
+  for (const el of [E.bar,$('main'),$('#btnTop')]) el.inert = open;
+  if (open) {
+    $('#pasteDict').value = S.dict;
+    syncPaste();
+    E.pasteText.focus();
+  } else $('#btnPaste').focus({preventScroll:true});
+}
+E.pasteText.addEventListener('input',syncPaste);
+$('#btnPaste').addEventListener('click', () => showPaste(true));
+$('#pasteCancel').addEventListener('click', () => showPaste(false));
+E.paste.addEventListener('click', e => { if (e.target === E.paste) showPaste(false); });
 $('#pasteGo').addEventListener('click', async () => {
   const t = E.pasteText.value.trim(); if (!t) return;
   try {
-    if (/^\{/.test(t)) openScoredText(t, 'json', 'Pasted JSON');
-    else if (/^level\s*,/i.test(t)) openScoredText(t, 'csv', 'Pasted CSV');
-    else if (await openText('Pasted text', /^#{1,6}\s/m.test(t) ? parseMarkdown(t) : parseText(t), { name: 'Pasted text' }) === null) return;   /* dialog stays open */
-    E.paste.hidden = true;
+    const format = pasteFormat(t);
+    if (format) openScoredText(t, format, 'Pasted ' + format.toUpperCase());
+    else {
+      S.dict = E.dict.value = $('#pasteDict').value;
+      prefSet(PREF_KEY.dict, S.dict);
+      if (await openText('Pasted text', /^#{1,6}\s/m.test(t) ? parseMarkdown(t) : parseText(t), { name: 'Pasted text' }) === null) return;
+    }
+    showPaste(false);
   } catch (err) { toast('Analysis failed: ' + err.message, 6000); }
-});
-E.head.addEventListener('click', e => {
-  const b = e.target.closest('[data-exp]'); if (b) { exportDoc(b.dataset.exp); return; }
-  const pill = e.target.closest('[data-sent]'); if (!pill || !S.doc) return;
-  jumpSent(+pill.dataset.sent);
 });
 E.seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLevel(b.dataset.level); });
 let thRAF = 0;
-E.th.addEventListener('input', () => { S.th = +E.th.value; E.thOut.textContent = Math.round(S.th * 100) + '%'; prefSet(PREF_KEY.th, S.th); cancelAnimationFrame(thRAF); thRAF = requestAnimationFrame(() => { refresh(); }); });
+E.th.addEventListener('input', () => { S.th = +E.th.value; updateThreshold(); prefSet(PREF_KEY.th, S.th); cancelAnimationFrame(thRAF); thRAF = requestAnimationFrame(() => { refresh(); }); });
 let dragDepth = 0;
 window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragDepth++; E.drop.hidden = false; } });
 window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) E.drop.hidden = true; });
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; E.drop.hidden = true; const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
 document.addEventListener('keydown', e => {
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Escape') { e.target.blur(); E.paste.hidden = true; } return; }
+  if (about.open) return;
+  if (!E.paste.hidden) {
+    if (e.key === 'Escape') showPaste(false);
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#pasteGo').click();
+    return;
+  }
+  if (e.key === 'Escape') {
+    const menu = $('.menu[open]');
+    if (menu) { menu.open=false; return; }
+    if (E.topics.classList.contains('open') && E.tpop.hidden) { toggleTopics(false); return; }
+  }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Escape') { e.target.blur(); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   S.tocClick = null;                                       /* keyboard navigation is real user input for the outline */
   if (e.key === 'j' || e.key === 'k') { if (E.paste.hidden) { e.preventDefault(); patrol(e.key === 'j' ? 1 : -1); } return; }   /* not behind the paste dialog */
   if (e.key === '1') setLevel('word'); else if (e.key === '2') setLevel('sent'); else if (e.key === '3') setLevel('para');
   else if (e.key === 'Escape') {           /* close the panel in front: topic popover, then inspector; narrow spectrum sheet next */
-    E.paste.hidden = true;
     if (!E.tpop.hidden) closeTpop(true);
     else if (S.sel && !E.insp.hidden) closeInsp();
     else if (!wideMQ.matches && !E.spec.hidden) { S.specWanted = false; rememberSpec(); syncPanels(); }
@@ -1295,15 +1779,20 @@ document.addEventListener('keydown', e => {
 });
 function syncBar() { document.documentElement.style.setProperty('--bar-h', E.bar.offsetHeight + 'px'); drawMinimap(); syncPanels(); placeTpop(); }
 new ResizeObserver(syncBar).observe(E.bar);
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--ctl-h',$('#controls').offsetHeight+'px');
+  layout(); drawMinimap();
+}).observe($('.sheet'));
 let rz = 0;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { layout(); drawMinimap(); syncPanels(); placeTpop(); }, 120); });
 let scRAF = 0;
-window.addEventListener('scroll', () => { E.bar.classList.toggle('scrolled', window.scrollY > 4); cancelAnimationFrame(scRAF); scRAF = requestAnimationFrame(() => { updateVP(); updateTocActive(); }); }, { passive: true });
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawMinimap());
+window.addEventListener('scroll', () => { btnTop.hidden = window.scrollY < 450; cancelAnimationFrame(scRAF); scRAF = requestAnimationFrame(() => { updateVP(); updateTocActive(); if (S.sel) dockInspector(); }); }, { passive: true });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if(activeTheme==='system') applyTheme('system'); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layout(); drawMinimap(); });
 
 mountThemeButton();
 restorePrefs();
+updateThreshold();
 initDictSel();
 initDemoSel();
 syncBar();
