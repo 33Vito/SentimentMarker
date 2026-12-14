@@ -240,23 +240,26 @@ h1{margin:0 0 7px;letter-spacing:-.04em;font-size:clamp(28px,2.55vw,39px);line-h
 .auxiliary .down{margin-left:auto;color:var(--muted);width:16px}
 [aria-pressed=true] .down,details[open]>summary .down{transform:rotate(180deg)}
 #kwInput{width:calc(100% - 36px);margin:0 18px 12px;font-size:13px}
-.columnHeads,.tg{display:grid;grid-template-columns:24px minmax(0,1fr) 30% 54px;align-items:center}
-.columnHeads{padding:0 20px 9px 15px;color:var(--muted);font-size:12px;font-weight:500;border-bottom:1px solid var(--line)}
-.columnHeads span:nth-child(3){text-align:center}
-.columnHeads span:last-child{text-align:right;padding-right:4px}
+.columnHeads,.tg{display:grid;grid-template-columns:minmax(0,1fr) 25% 52px 48px;align-items:center}
+.columnHeads{padding:0 20px 9px;color:var(--muted);font-size:12px;font-weight:500;border-bottom:1px solid var(--line)}
+.columnHeads span:nth-child(2),.columnHeads span:nth-child(3){text-align:center}
+.columnHeads span:last-child{text-align:right}
 #chips{padding:0 10px 7px}
-.tg{padding:0 10px 0 5px;border-radius:7px;position:relative}
+.tg{padding:0 10px;border-radius:7px;position:relative}
 .tg+.tg:before{content:"";position:absolute;inset:0 10px auto;border-top:1px solid var(--chip)}
 .tg:hover{background:var(--chip)}
 .tg:has([aria-pressed=true]){background:var(--soft);color:var(--focus)}
-.tg [data-i]{grid-column:2/5;display:grid;grid-template-columns:subgrid;align-items:center;min-height:46px;text-align:left;font-weight:550;font-size:14px}
+.tg [data-i]{grid-column:1/4;display:grid;grid-template-columns:subgrid;align-items:center;min-height:46px;text-align:left;font-weight:550;font-size:14px}
 .tg .keyword{overflow-wrap:anywhere;line-height:1.45}
 .keyword small{color:var(--muted);font-weight:450;font-size:12px;margin-left:3px}
 .keyword .rm{padding:2px 4px;color:var(--focus)}
 .tmean{justify-self:end;font-variant-numeric:tabular-nums;padding:2px 6px}
 .spark{width:100%;height:23px;padding:0 6px}
-.more{height:36px;display:grid;place-items:center;color:var(--muted)}
-.more:hover{color:var(--focus)}
+.more{justify-self:end;width:28px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--paper);display:grid;place-items:center;color:var(--muted);transition:background-color .15s,color .15s,border-color .15s}
+.more .ico{width:14px;height:14px}
+.tg:has([aria-pressed=true]) .more{border-color:color-mix(in srgb,var(--focus) 28%,var(--line))}
+.more:hover{color:var(--focus);border-color:var(--focus);background:var(--soft)}
+.more[aria-expanded=true]{background:var(--focus);border-color:var(--focus);color:var(--paper)}
 #extremes,.spec,.toc,.insp{padding:0 16px 16px;overflow-wrap:anywhere}
 #extremes button{display:flex;align-items:baseline;width:100%;gap:10px;padding:10px 0;font-size:13px;text-align:left;border-top:1px solid var(--line)}
 #extremes button:hover{color:var(--focus)}
@@ -331,9 +334,10 @@ h1{margin:0 0 7px;letter-spacing:-.04em;font-size:clamp(28px,2.55vw,39px);line-h
   .breakdown{gap:13px}
   .stats b{padding-left:4px}
   .tg [data-i]{font-size:13px}
-  .columnHeads,.tg{grid-template-columns:19px minmax(0,1fr) 27% 47px}
-  .columnHeads{padding-right:16px}
-  .tg{padding-right:6px}
+  .columnHeads,.tg{grid-template-columns:minmax(0,1fr) 23% 44px 46px}
+  .columnHeads{padding:0 16px 9px}
+  .tg{padding:0 6px}
+  .more{width:26px;height:26px}
 }
 @media(max-width:995px){
   :root{--width:94%;--rail:268px}
@@ -575,7 +579,7 @@ h1{margin:0 0 7px;letter-spacing:-.04em;font-size:clamp(28px,2.55vw,39px);line-h
       <aside class="card topics" id="topics">
         <div class="paneltitle"><svg class="ico hash" aria-hidden="true"><use href="#i-hash"/></svg> Topics <button class="iconbtn" id="add" title="Add a topic" aria-label="Add a topic" aria-expanded="false"><svg class="ico plus" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="x" id="hideTopics" aria-label="Close topics">×</button></div>
         <input hidden class="kw" id="kwInput" type="text" placeholder="Type a topic and press Enter" aria-label="Add a topic word" autocomplete="off">
-        <div class="columnHeads"><span></span><span>Topic</span><span title="Each bar counts matching sentences in part of the document. Colour shows the sign of their mean.">Mentions</span><span>Mean</span></div>
+        <div class="columnHeads"><span>Topic</span><span title="Each bar counts matching sentences in part of the document. Colour shows the sign of their mean.">Mentions</span><span>Mean</span><span title="Strongest positive and negative passages for a topic">Quotes</span></div>
         <div id="chips"></div>
       </aside>
       <section class="card auxiliary">
@@ -957,9 +961,9 @@ function renderChips() {
   E.chips.innerHTML = S.topics.map((t, i) => {
     const st = S.tstats[i], thin = st.count < TOPIC_MIN_HITS;
     const tip = st.count ? `${st.count} sentence${st.count === 1 ? '' : 's'} mention “${t.label}” · ${thin ? `mean withheld below ${TOPIC_MIN_HITS}` : 'mean ' + fmt(st.mean)}` : `No sentence mentions “${t.label}”`;
-    return `<span class="tg"><button type="button" class="chip more" data-more="${i}" aria-controls="tpop" aria-expanded="${S.tpop === t}" aria-label="Strongest passages about ${esc(t.label)}" title="Strongest passages">${icon('left')}</button>`
-      + `<button type="button" class="chip" data-i="${i}" aria-pressed="${t.on}" title="${esc(tip)}"><span class="keyword">${esc(t.label)} <small>${st.count}</small>${t.custom ? '<span class="rm" data-rm="' + i + '" aria-label="Remove">×</span>' : ''}</span>${topicChart(t)}`
-      + `${thin ? '' : `<span class="tmean ${sg(st.mean)}" aria-label="mean ${fmt(st.mean)}">${fmt(st.mean)}</span>`}</button></span>`;
+    return `<span class="tg"><button type="button" class="chip" data-i="${i}" aria-pressed="${t.on}" title="${esc(tip)}"><span class="keyword">${esc(t.label)} <small>${st.count}</small>${t.custom ? '<span class="rm" data-rm="' + i + '" aria-label="Remove">×</span>' : ''}</span>${topicChart(t)}`
+      + `${thin ? '' : `<span class="tmean ${sg(st.mean)}" aria-label="mean ${fmt(st.mean)}">${fmt(st.mean)}</span>`}</button>`
+      + `<button type="button" class="chip more" data-more="${i}" aria-controls="tpop" aria-expanded="${S.tpop === t}" aria-label="Show key passages for ${esc(t.label)}" title="Show key passages">${icon('quote')}</button></span>`;
   }).join('');
   if (S.tpop) renderTpop();
 }
